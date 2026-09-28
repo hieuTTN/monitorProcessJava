@@ -3,6 +3,12 @@ module com.app.monitorprocess {
     requires javafx.fxml;
     requires static lombok;
 
+    requires jakarta.mail;
+    requires org.eclipse.angus.mail;
+    requires java.net.http;
+    requires com.fasterxml.jackson.databind;
+    requires com.fasterxml.jackson.datatype.jsr310;
+
     // Package root
     opens com.app.monitorprocess to javafx.fxml;
     exports com.app.monitorprocess;
@@ -14,4 +20,6 @@ module com.app.monitorprocess {
     // Cấp quyền cho javafx.base/fxml đọc các model (cho TableView, ListView,...)
     opens com.app.monitorprocess.models to javafx.base, javafx.fxml;
     exports com.app.monitorprocess.models;
+
+
 }
