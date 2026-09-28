@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.AreaChart?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.VBox?>
+
+<!--
+  Responsive: ScrollPane fitToWidth (nội dung luôn rộng bằng cửa sổ, cuộn dọc khi thấp),
+  các thẻ chia cột theo % (GridPane percentWidth), biểu đồ tự giãn theo chiều rộng.
+-->
+<ScrollPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.app.monitorprocess.controllers.DashboardController"
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="transparent-scroll">
+    <VBox spacing="16">
+        <padding>
+            <Insets top="20" right="20" bottom="20" left="20"/>
+        </padding>
+
+        <!-- ===== Thông tin hệ thống ===== -->
+        <GridPane styleClass="card" hgap="24" vgap="8">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+            </columnConstraints>
+            <VBox GridPane.columnIndex="0" spacing="2">
+                <Label styleClass="card-title" text="HOSTNAME"/>
+                <Label fx:id="lblHostname" styleClass="card-value-sm" text="-"/>
+            </VBox>
+            <VBox GridPane.columnIndex="1" spacing="2">
+                <Label styleClass="card-title" text="PHIÊN BẢN UBUNTU"/>
+                <Label fx:id="lblOsVersion" styleClass="card-value-sm" text="-"/>
+            </VBox>
+            <VBox GridPane.columnIndex="2" spacing="2">
+                <Label styleClass="card-title" text="KERNEL"/>
+                <Label fx:id="lblKernel" styleClass="card-value-sm" text="-"/>
+            </VBox>
+            <VBox GridPane.columnIndex="3" spacing="2">
+                <Label styleClass="card-title" text="UPTIME"/>
+                <Label fx:id="lblUptime" styleClass="card-value-sm" text="-"/>
+            </VBox>
+        </GridPane>
+
+        <!-- ===== 4 thẻ tải hệ thống ===== -->
+        <GridPane hgap="12" vgap="12">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <VBox GridPane.columnIndex="0" styleClass="card" spacing="8">
+                <Label styleClass="card-title" text="CPU USAGE"/>
+                <Label fx:id="lblCpuPercent" styleClass="card-value, value-cpu" text="0%"/>
+                <ProgressBar fx:id="barCpu" progress="0" maxWidth="Infinity"/>
+            </VBox>
+
+            <VBox GridPane.columnIndex="1" styleClass="card" spacing="8">
+                <Label styleClass="card-title" text="RAM USAGE"/>
+                <Label fx:id="lblRamPercent" styleClass="card-value, value-ram" text="0%"/>
+                <ProgressBar fx:id="barRam" progress="0" maxWidth="Infinity"/>
+                <Label fx:id="lblRamDetail" styleClass="hint" text="0 / 0 MB"/>
+            </VBox>
+
+            <VBox GridPane.columnIndex="2" styleClass="card" spacing="8">
+                <Label styleClass="card-title" text="DISK I/O"/>
+                <Label fx:id="lblDiskRead" styleClass="card-value-mini, value-disk" text="Đọc: 0 B/s"/>
+                <Label fx:id="lblDiskWrite" styleClass="card-value-mini, value-disk" text="Ghi: 0 B/s"/>
+            </VBox>
+
+            <VBox GridPane.columnIndex="3" styleClass="card" spacing="8">
+                <Label styleClass="card-title" text="NETWORK TRAFFIC"/>
+                <Label fx:id="lblNetRx" styleClass="card-value-mini, value-net" text="Nhận: 0 B/s"/>
+                <Label fx:id="lblNetTx" styleClass="card-value-mini, value-net" text="Gửi: 0 B/s"/>
+            </VBox>
+        </GridPane>
+
+        <!-- ===== Chi tiết CPU (biểu đồ vùng) ===== -->
+        <VBox styleClass="card" spacing="12">
+            <VBox spacing="2">
+                <Label styleClass="section-title" text="CPU"/>
+                <Label fx:id="lblCpuModel" styleClass="muted" text="Đang tải..."/>
+            </VBox>
+
+            <AreaChart fx:id="cpuChart" styleClass="cpu-chart" legendVisible="false" animated="false"
+                       createSymbols="false" minHeight="180" prefHeight="240">
+                <xAxis>
+                    <NumberAxis fx:id="cpuXAxis" side="BOTTOM" autoRanging="false" lowerBound="0" upperBound="30"
+                                tickUnit="5" minorTickVisible="false" tickLabelsVisible="false" tickMarkVisible="false"/>
+                </xAxis>
+                <yAxis>
+                    <NumberAxis fx:id="cpuYAxis" side="LEFT" autoRanging="false" lowerBound="0" upperBound="100"
+                                tickUnit="25" minorTickVisible="false"/>
+                </yAxis>
+            </AreaChart>
+
+            <GridPane hgap="12">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                </columnConstraints>
+                <VBox GridPane.columnIndex="0">
+                    <Label styleClass="field-label" text="Sử dụng"/>
+                    <Label fx:id="lblCpuUtil" styleClass="card-value-mini" text="0%"/>
+                </VBox>
+                <VBox GridPane.columnIndex="1">
+                    <Label styleClass="field-label" text="Nhân (Cores)"/>
+                    <Label fx:id="lblCpuCores" styleClass="card-value-mini" text="-"/>
+                </VBox>
+                <VBox GridPane.columnIndex="2">
+                    <Label styleClass="field-label" text="Luồng logic"/>
+                    <Label fx:id="lblCpuLogical" styleClass="card-value-mini" text="-"/>
+                </VBox>
+                <VBox GridPane.columnIndex="3">
+                    <Label styleClass="field-label" text="Tiến trình"/>
+                    <Label fx:id="lblProcessCount" styleClass="card-value-mini" text="-"/>
+                </VBox>
+                <VBox GridPane.columnIndex="4">
+                    <Label styleClass="field-label" text="Thời gian hoạt động"/>
+                    <Label fx:id="lblUptimeDetail" styleClass="card-value-mini" text="-"/>
+                </VBox>
+            </GridPane>
+        </VBox>
+
+        <!-- ===== Chi tiết RAM (biểu đồ vùng, nằm dưới CPU) ===== -->
+        <VBox styleClass="card" spacing="12">
+            <VBox spacing="2">
+                <Label styleClass="section-title" text="Bộ nhớ (RAM)"/>
+                <Label fx:id="lblRamTotalInfo" styleClass="muted" text="Đang tải..."/>
+            </VBox>
+
+            <AreaChart fx:id="ramChart" styleClass="ram-chart" legendVisible="false" animated="false"
+                       createSymbols="false" minHeight="180" prefHeight="240">
+                <xAxis>
+                    <NumberAxis fx:id="ramXAxis" side="BOTTOM" autoRanging="false" lowerBound="0" upperBound="30"
+                                tickUnit="5" minorTickVisible="false" tickLabelsVisible="false" tickMarkVisible="false"/>
+                </xAxis>
+                <yAxis>
+                    <NumberAxis fx:id="ramYAxis" side="LEFT" autoRanging="false" lowerBound="0" upperBound="100"
+                                tickUnit="25" minorTickVisible="false"/>
+                </yAxis>
+            </AreaChart>
+
+            <GridPane hgap="12">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                </columnConstraints>
+                <VBox GridPane.columnIndex="0">
+                    <Label styleClass="field-label" text="Sử dụng"/>
+                    <Label fx:id="lblRamUtil" styleClass="card-value-mini" text="0%"/>
+                </VBox>
+                <VBox GridPane.columnIndex="1">
+                    <Label styleClass="field-label" text="Đã dùng"/>
+                    <Label fx:id="lblRamUsed" styleClass="card-value-mini" text="-"/>
+                </VBox>
+                <VBox GridPane.columnIndex="2">
+                    <Label styleClass="field-label" text="Tổng bộ nhớ"/>
+                    <Label fx:id="lblRamTotal" styleClass="card-value-mini" text="-"/>
+                </VBox>
+                <VBox GridPane.columnIndex="3">
+                    <Label styleClass="field-label" text="Còn trống"/>
+                    <Label fx:id="lblRamFree" styleClass="card-value-mini" text="-"/>
+                </VBox>
+            </GridPane>
+        </VBox>
+    </VBox>
+</ScrollPane>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane stylesheets="@../css/welcome-style.css" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.app.monitorprocess.controllers.WelcomeController">
+    <children>
+        <!-- LỚP PHỦ MÀU TỐI GIÚP NỔI BẬT NỘI DUNG -->
+        <StackPane styleClass="overlay-pane" />
+
+        <!-- 2. CARD NỘI DUNG CHÍNH (GLASSMORPHISM CARD) -->
+        <VBox alignment="CENTER" maxHeight="520.0" maxWidth="680.0" spacing="24.0" styleClass="welcome-card">
+            <padding>
+                <Insets bottom="40.0" left="40.0" right="40.0" top="40.0" />
+            </padding>
+            <children>
+
+                <!-- BADGE TÊN ỨNG DỤNG -->
+                <HBox alignment="CENTER" maxWidth="-Infinity" styleClass="badge">
+                    <children>
+                        <Label styleClass="badge-text" text="⚡ SYSTEM MONITOR PRO v1.0" />
+                    </children>
+                    <padding>
+                        <Insets bottom="6.0" left="16.0" right="16.0" top="6.0" />
+                    </padding>
+                </HBox>
+
+                <!-- TIÊU ĐỀ CHÍNH -->
+                <VBox alignment="CENTER" spacing="8.0">
+                    <children>
+                        <Label styleClass="main-title" text="Hệ Thống Giám Sát Tiến Trình" textAlignment="CENTER" wrapText="true" />
+                        <Label styleClass="sub-title" text="Theo dõi hiệu năng CPU, RAM &amp; Phát hiện mối đe dọa thời gian thực" textAlignment="CENTER" wrapText="true" />
+                    </children>
+                </VBox>
+
+                <!-- CHỈ SỐ THỐNG KÊ NHANH (QUICK STATS PREVIEW) -->
+                <HBox alignment="CENTER" spacing="20.0">
+                    <children>
+                        <VBox alignment="CENTER" prefWidth="150.0" styleClass="stat-box">
+                            <children>
+                                <Label styleClass="stat-value" text="24/7" />
+                                <Label styleClass="stat-label" text="Giám sát liên tục" />
+                            </children>
+                        </VBox>
+
+                        <VBox alignment="CENTER" prefWidth="150.0" styleClass="stat-box">
+                            <children>
+                                <Label styleClass="stat-value" text="&lt; 1%" />
+                                <Label styleClass="stat-label" text="Tải hệ thống" />
+                            </children>
+                        </VBox>
+
+                        <VBox alignment="CENTER" prefWidth="150.0" styleClass="stat-box">
+                            <children>
+                                <Label styleClass="stat-value" text="Smart" />
+                                <Label styleClass="stat-label" text="Cảnh báo rủi ro" />
+                            </children>
+                        </VBox>
+                    </children>
+                </HBox>
+
+                <!-- NÚT QUẢN LÝ HỆ THỐNG -->
+                <VBox alignment="CENTER" spacing="12.0">
+                    <children>
+                        <Button fx:id="btnEnterSystem" mnemonicParsing="false" onAction="#onEnterSystem" styleClass="btn-enter" text="Quản Lý Hệ Thống  ➔" />
+                    </children>
+                    <VBox.margin>
+                        <Insets top="12.0" />
+                    </VBox.margin>
+                </VBox>
+
+            </children>
+        </VBox>
+    </children>
+</StackPane>
