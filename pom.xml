@@ -11,21 +11,54 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>25</maven.compiler.release>
+
+        <!-- JavaFX 25 là bản cùng "thế hệ LTS" với JDK 25 -->
+        <javafx.version>25.0.2</javafx.version>
+        <!-- Jackson (đọc/ghi JSON: whitelist, cấu hình ngưỡng, Telegram/Email...) -->
+        <jackson.version>2.22.1</jackson.version>
         <junit.version>5.12.1</junit.version>
+        <lombok.version>1.18.46</lombok.version>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <!-- BOM giúp mọi module Jackson luôn cùng 1 phiên bản -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
+        <!-- ===== Giao diện: JavaFX (thay cho Avalonia UI) ===== -->
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
-            <version>21.0.6</version>
+            <version>${javafx.version}</version>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
-            <version>21.0.6</version>
+            <version>${javafx.version}</version>
         </dependency>
 
+        <!-- ===== JSON (thay cho System.Text.Json) ===== -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <!-- Hỗ trợ LocalDateTime / OffsetDateTime / Instant -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+
+        <!-- ===== Test ===== -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
@@ -38,6 +71,12 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -47,12 +86,14 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <source>
-                        25
-                    </source>
-                    <target>
-                        25
-                    </target>
+                    <release>25</release>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
             <plugin>
@@ -61,7 +102,7 @@
                 <version>0.0.8</version>
                 <executions>
                     <execution>
-                        <!-- Default configuration for running with: mvn clean javafx:run -->
+                        <!-- Chạy thử bằng: mvn clean javafx:run -->
                         <id>default-cli</id>
                         <configuration>
                             <mainClass>com.app.monitorprocess/com.app.monitorprocess.HelloApplication</mainClass>
@@ -71,6 +112,12 @@
                             <noManPages>true</noManPages>
                             <stripDebug>true</stripDebug>
                             <noHeaderFiles>true</noHeaderFiles>
+                            <options>
+                                <!-- JDK 24+ cảnh báo khi code gọi native; cho phép rõ ràng để hết cảnh báo
+                                     (JavaFX cần cho javafx.graphics, còn ExecGuard/fanotify sau này cần cho module của app) -->
+                                <option>--enable-native-access=javafx.graphics</option>
+                                <option>--enable-native-access=com.app.monitorprocess</option>
+                            </options>
                         </configuration>
                     </execution>
                 </executions>
