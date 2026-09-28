@@ -16,7 +16,7 @@
    - Vùng nội dung (contentPane) luôn chiếm toàn bộ phần còn lại (VBox.vgrow / center của BorderPane).
    - Mỗi fragment được nạp vào contentPane bởi ViewNavigator.
 -->
-<BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+<BorderPane stylesheets="@../css/app.css" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.app.monitorprocess.controllers.MainController"
             prefWidth="1280" prefHeight="800">
 

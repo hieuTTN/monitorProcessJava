@@ -14,7 +14,7 @@
   Responsive: ScrollPane fitToWidth (nội dung luôn rộng bằng cửa sổ, cuộn dọc khi thấp),
   các thẻ chia cột theo % (GridPane percentWidth), biểu đồ tự giãn theo chiều rộng.
 -->
-<ScrollPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+<ScrollPane stylesheets="@../css/app.css" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.app.monitorprocess.controllers.DashboardController"
             fitToWidth="true" hbarPolicy="NEVER" styleClass="transparent-scroll">
     <VBox spacing="16">

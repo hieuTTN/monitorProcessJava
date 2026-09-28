@@ -67,6 +67,7 @@
                 <VBox alignment="CENTER" spacing="12.0">
                     <children>
                         <Button fx:id="btnEnterSystem" mnemonicParsing="false" onAction="#onEnterSystem" styleClass="btn-enter" text="Quản Lý Hệ Thống  ➔" />
+                        <Label styleClass="footer-note" text="Sinh viên thực hiện: Ngô Tấn Phước" />
                     </children>
                     <VBox.margin>
                         <Insets top="12.0" />
