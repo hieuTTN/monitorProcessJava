@@ -271,6 +271,16 @@ public final class ExecGuardService
         return logOnly;
     }
 
+    /**
+     * Đổi chế độ Log-only NGAY LẬP TỨC mà KHÔNG cần dừng/khởi động lại fanotify.
+     * An toàn gọi bất cứ lúc nào kể cả khi đang chạy, vì trường "logOnly" đã là
+     * volatile và được đọc lại ở đầu mỗi lần xử lý 1 sự kiện exec - không có
+     * khoảng trống "ngừng giám sát" như cách stop() rồi start() lại gây ra.
+     */
+    public void setLogOnly(boolean logOnly) {
+        this.logOnly = logOnly;
+    }
+
     public int getDeniedCount() {
         return deniedCount.get();
     }

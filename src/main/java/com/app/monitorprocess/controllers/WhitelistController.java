@@ -100,6 +100,9 @@ public class WhitelistController {
     private TextField txtWhitelistSearch;
 
     @FXML
+    private Button btnReloadSuggestions;
+
+    @FXML
     private TableView<WhitelistEntry> whitelistTable;
 
     private final WhitelistService whitelistService = new WhitelistService();
@@ -156,6 +159,14 @@ public class WhitelistController {
             whitelistService.add(txtProcessName.getText(), txtSha256.getText());
             reloadWhitelist();
             clearForm();
+        });
+    }
+
+    @FXML
+    void onReloadSuggestions(ActionEvent event) {
+        runSafely(() -> {
+            suggestionService.reload();   // Nạp lại từ execguard_suggestions.json trên đĩa
+            reloadSuggestions();          // Đổ dữ liệu mới vào ObservableList cho UI
         });
     }
 
@@ -242,9 +253,21 @@ public class WhitelistController {
     @FXML
     void onToggleLogOnly(ActionEvent event) {
         runSafely(() -> {
-            if (chkGuardEnabled.isSelected()) {
-                execGuardService.start(chkLogOnlyMode.isSelected());
+            boolean wantLogOnly = chkLogOnlyMode.isSelected();
+
+            if (!execGuardService.isRunning()) {
+                // ExecGuard đang tắt hẳn - tự động bật lên đúng theo chế độ vừa
+                // chọn, đồng bộ luôn checkbox "Guard Enabled" để UI khớp với
+                // trạng thái thật (tránh tình trạng tick Log-only mà bên dưới
+                // không có gì chạy như bug vừa gặp).
+                execGuardService.start(wantLogOnly);
+                chkGuardEnabled.setSelected(true);
+            } else {
+                // ExecGuard đang chạy sẵn - chỉ đổi chế độ tức thời, không cần
+                // dừng/khởi động lại fanotify.
+                execGuardService.setLogOnly(wantLogOnly);
             }
+
             updateGuardStatus();
         }, () -> {
             chkLogOnlyMode.setSelected(!chkLogOnlyMode.isSelected());

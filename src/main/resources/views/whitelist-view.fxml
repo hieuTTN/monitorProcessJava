@@ -138,6 +138,8 @@
                         onAction="#onIgnoreSuggestion"/>
                 <Button fx:id="btnClearSuggestions" text="Xóa tất cả" styleClass="btn-danger"
                         onAction="#onClearSuggestions"/>
+                <Button fx:id="btnReloadSuggestions" text="🔄 Tải lại" styleClass="btn-secondary"
+                        onAction="#onReloadSuggestions"/>
             </FlowPane>
         </VBox>
     </SplitPane>
