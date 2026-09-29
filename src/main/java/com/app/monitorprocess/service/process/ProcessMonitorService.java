@@ -64,6 +64,7 @@ public final class ProcessMonitorService {
     private final RiskScoringService riskScoring;
     private final WhitelistService whitelist;
     private final ProcessControlService processControl;
+    private final ProcessNotificationService notificationService;
 
     /**
      * PID của lần scan trước.
@@ -77,59 +78,33 @@ public final class ProcessMonitorService {
 
         HashService hashService = new HashService();
 
-        UserResolverService users =
-                new UserResolverService();
+        UserResolverService users = new UserResolverService();
 
-        this.enumerator =
-                new ProcessEnumeratorService(users);
+        this.notificationService = new ProcessNotificationService();
 
-        this.resourceMonitor =
-                new ResourceMonitorService();
+        this.enumerator = new ProcessEnumeratorService(users);
 
-        this.ioMonitor =
-                new IoMonitorService();
+        this.resourceMonitor = new ResourceMonitorService();
 
-        this.networkMonitor =
-                new NetworkMonitorService();
+        this.ioMonitor = new IoMonitorService();
 
-        this.pathChecker =
-                new PathAnomalyDetectionService();
+        this.networkMonitor = new NetworkMonitorService();
 
-        this.dangerousDb =
-                new DangerousProcessDbService(
-                        AppPaths.dataFile(
-                                "dangerous_processes.json"
-                        ),
-                        hashService
-                );
+        this.pathChecker = new PathAnomalyDetectionService();
 
-        this.thresholdChecker =
-                new ThresholdConfigService(
-                        AppPaths.dataFile(
-                                "threshold_config.json"
-                        )
-                );
+        this.dangerousDb = new DangerousProcessDbService(AppPaths.dataFile("dangerous_processes.json"), hashService);
 
-        this.riskScoring =
-                new RiskScoringService(
-                        AppPaths.dataFile(
-                                "risk_scoring_config.json"
-                        ),
-                        AppPaths.dataFile(
-                                "known_hashes.json"
-                        ),
-                        hashService
-                );
+        this.thresholdChecker = new ThresholdConfigService(AppPaths.dataFile("threshold_config.json"));
+
+        this.riskScoring = new RiskScoringService(AppPaths.dataFile("risk_scoring_config.json"), AppPaths.dataFile("known_hashes.json"), hashService);
 
         /*
          * Dùng constructor mặc định để giữ nguyên
          * cấu trúc WhitelistService hiện tại.
          */
-        this.whitelist =
-                new WhitelistService();
+        this.whitelist = new WhitelistService();
 
-        this.processControl =
-                new ProcessControlService();
+        this.processControl = new ProcessControlService();
     }
 
     /**
@@ -144,18 +119,14 @@ public final class ProcessMonitorService {
          * 1. ENUMERATE PROCESS
          * =========================================================
          */
-        List<ProcessInfo> processes =
-                enumerator.getAllProcesses();
+        List<ProcessInfo> processes = enumerator.getAllProcesses();
 
         /*
          * =========================================================
          * 2. CURRENT PID SET
          * =========================================================
          */
-        Set<Integer> currentPids =
-                processes.stream()
-                        .map(ProcessInfo::getPid)
-                        .collect(Collectors.toSet());
+        Set<Integer> currentPids = processes.stream().map(ProcessInfo::getPid).collect(Collectors.toSet());
 
         /*
          * =========================================================
@@ -171,23 +142,18 @@ public final class ProcessMonitorService {
          * - Các scan sau:
          *     PID mới xuất hiện được xem là process mới.
          */
-        boolean firstScan =
-                previousPids == null;
+        boolean firstScan = previousPids == null;
 
-        Set<Integer> newPids =
-                new HashSet<>();
+        Set<Integer> newPids = new HashSet<>();
 
         if (!firstScan) {
 
             newPids.addAll(currentPids);
 
-            newPids.removeAll(
-                    previousPids
-            );
+            newPids.removeAll(previousPids);
         }
 
-        previousPids =
-                new HashSet<>(currentPids);
+        previousPids = new HashSet<>(currentPids);
 
         /*
          * =========================================================
@@ -199,23 +165,13 @@ public final class ProcessMonitorService {
          *
          * PID -> List<NetworkConnection>
          */
-        Map<Integer, List<NetworkConnection>>
-                networkByPid =
-                new HashMap<>();
+        Map<Integer, List<NetworkConnection>> networkByPid = new HashMap<>();
 
-        List<NetworkConnection>
-                connections =
-                networkMonitor.getAllConnections();
+        List<NetworkConnection> connections = networkMonitor.getAllConnections();
 
-        for (NetworkConnection connection :
-                connections) {
+        for (NetworkConnection connection : connections) {
 
-            networkByPid
-                    .computeIfAbsent(
-                            connection.getPid(),
-                            ignored -> new ArrayList<>()
-                    )
-                    .add(connection);
+            networkByPid.computeIfAbsent(connection.getPid(), ignored -> new ArrayList<>()).add(connection);
         }
 
         /*
@@ -223,54 +179,22 @@ public final class ProcessMonitorService {
          * 5. BUILD ROWS
          * =========================================================
          */
-        List<ProcessRowViewModel> rows =
-                new ArrayList<>();
+        List<ProcessRowViewModel> rows = new ArrayList<>();
 
-        for (ProcessInfo process :
-                processes) {
+        for (ProcessInfo process : processes) {
 
-            boolean isNew =
-                    newPids.contains(
-                            process.getPid()
-                    );
+            boolean isNew = newPids.contains(process.getPid());
 
-            ProcessSnapshot snapshot =
-                    buildSnapshot(
-                            process,
-                            networkByPid.getOrDefault(
-                                    process.getPid(),
-                                    List.of()
-                            ),
-                            isNew
-                    );
+            ProcessSnapshot snapshot = buildSnapshot(process, networkByPid.getOrDefault(process.getPid(), List.of()), isNew);
 
             /*
              * Risk score.
              */
-            double cpu =
-                    snapshot.getResource()
-                            .getCpuPercent();
+            double cpu = snapshot.getResource().getCpuPercent();
 
-            List<Integer> listenPorts =
-                    snapshot.getConnections()
-                            .stream()
-                            .filter(connection ->
-                                    "LISTEN".equalsIgnoreCase(
-                                            connection.getState()
-                                    )
-                            )
-                            .map(
-                                    NetworkConnection::getLocalPort
-                            )
-                            .distinct()
-                            .toList();
+            List<Integer> listenPorts = snapshot.getConnections().stream().filter(connection -> "LISTEN".equalsIgnoreCase(connection.getState())).map(NetworkConnection::getLocalPort).distinct().toList();
 
-            RiskScoreResult risk =
-                    riskScoring.check(
-                            process,
-                            cpu,
-                            listenPorts
-                    );
+            RiskScoreResult risk = riskScoring.check(process, cpu, listenPorts);
 
             /*
              * RiskScoringService hiện tại luôn trả
@@ -283,16 +207,11 @@ public final class ProcessMonitorService {
 
             if (risk != null) {
 
-                riskScore =
-                        risk.getScore();
+                riskScore = risk.getScore();
 
                 if (risk.getReasons() != null) {
 
-                    riskReason =
-                            String.join(
-                                    "; ",
-                                    risk.getReasons()
-                            );
+                    riskReason = String.join("; ", risk.getReasons());
                 }
 
                 /*
@@ -301,28 +220,24 @@ public final class ProcessMonitorService {
                  */
                 if (risk.isDangerous()) {
 
-                    AlertLog alert =
-                            createRiskAlert(
-                                    process,
-                                    risk
-                            );
+                    AlertLog alert = createRiskAlert(process, risk);
 
-                    snapshot
-                            .getAlerts()
-                            .add(alert);
+                    snapshot.getAlerts().add(alert);
                 }
             }
 
             /*
+             * Gửi cảnh báo Telegram / Email.
+             *
+             * Chỉ gửi những alert mới.
+             * ProcessNotificationService tự chống gửi lặp.
+             */
+            notificationService.notifyAlerts(snapshot.getAlerts());
+
+            /*
              * Chuyển sang ViewModel.
              */
-            ProcessRowViewModel row =
-                    ProcessRowViewModel.from(
-                            snapshot,
-                            riskScore,
-                            riskReason,
-                            ""
-                    );
+            ProcessRowViewModel row = ProcessRowViewModel.from(snapshot, riskScore, riskReason, "");
 
             rows.add(row);
         }
@@ -335,53 +250,32 @@ public final class ProcessMonitorService {
          * CPU và I/O giữ sample giữa các lần scan.
          * Process đã chết thì xóa sample.
          */
-        resourceMonitor
-                .forgetDeadProcesses(
-                        currentPids
-                );
+        resourceMonitor.forgetDeadProcesses(currentPids);
 
-        ioMonitor
-                .forgetDeadProcesses(
-                        currentPids
-                );
+        ioMonitor.forgetDeadProcesses(currentPids);
 
-        return new ScanResult(
-                rows,
-                currentPids,
-                newPids,
-                firstScan
-        );
+        notificationService.forgetDeadProcesses(currentPids);
+
+        return new ScanResult(rows, currentPids, newPids, firstScan);
     }
 
     /**
      * Xây dựng ProcessSnapshot.
      */
-    private ProcessSnapshot buildSnapshot(
-            ProcessInfo process,
-            List<NetworkConnection> connections,
-            boolean isNewProcess
-    ) {
+    private ProcessSnapshot buildSnapshot(ProcessInfo process, List<NetworkConnection> connections, boolean isNewProcess) {
 
-        ProcessSnapshot snapshot =
-                new ProcessSnapshot();
+        ProcessSnapshot snapshot = new ProcessSnapshot();
 
         snapshot.setInfo(process);
 
-        snapshot.setConnections(
-                connections == null
-                        ? new ArrayList<>()
-                        : new ArrayList<>(connections)
-        );
+        snapshot.setConnections(connections == null ? new ArrayList<>() : new ArrayList<>(connections));
 
         /*
          * ---------------------------------------------------------
          * RESOURCE
          * ---------------------------------------------------------
          */
-        ResourceUsage resource =
-                resourceMonitor.measure(
-                        process.getPid()
-                );
+        ResourceUsage resource = resourceMonitor.measure(process.getPid());
 
         /*
          * Process có thể chết ngay sau khi enumerate.
@@ -389,40 +283,29 @@ public final class ProcessMonitorService {
          */
         if (resource == null) {
 
-            resource =
-                    new ResourceUsage();
+            resource = new ResourceUsage();
 
-            resource.setPid(
-                    process.getPid()
-            );
+            resource.setPid(process.getPid());
 
             resource.setCpuPercent(0);
             resource.setMemoryKb(0);
             resource.setMemoryPercent(0);
         }
 
-        snapshot.setResource(
-                resource
-        );
+        snapshot.setResource(resource);
 
         /*
          * ---------------------------------------------------------
          * IO
          * ---------------------------------------------------------
          */
-        IoStats io =
-                ioMonitor.measure(
-                        process.getPid()
-                );
+        IoStats io = ioMonitor.measure(process.getPid());
 
         if (io == null) {
 
-            io =
-                    new IoStats();
+            io = new IoStats();
 
-            io.setPid(
-                    process.getPid()
-            );
+            io.setPid(process.getPid());
 
             io.setReadBytesTotal(0);
             io.setWriteBytesTotal(0);
@@ -430,33 +313,25 @@ public final class ProcessMonitorService {
             io.setWriteSpeedBps(0);
         }
 
-        snapshot.setIo(
-                io
-        );
+        snapshot.setIo(io);
 
         /*
          * ---------------------------------------------------------
          * ALERTS
          * ---------------------------------------------------------
          */
-        List<AlertLog> alerts =
-                new ArrayList<>();
+        List<AlertLog> alerts = new ArrayList<>();
 
         /*
          * ---------------------------------------------------------
          * 1. DANGEROUS PATH
          * ---------------------------------------------------------
          */
-        AlertLog pathAlert =
-                pathChecker.check(
-                        process
-                );
+        AlertLog pathAlert = pathChecker.check(process);
 
         if (pathAlert != null) {
 
-            alerts.add(
-                    pathAlert
-            );
+            alerts.add(pathAlert);
         }
 
         /*
@@ -466,16 +341,11 @@ public final class ProcessMonitorService {
          *
          * Trùng tên hoặc SHA-256.
          */
-        AlertLog dangerousAlert =
-                dangerousDb.check(
-                        process
-                );
+        AlertLog dangerousAlert = dangerousDb.check(process);
 
         if (dangerousAlert != null) {
 
-            alerts.add(
-                    dangerousAlert
-            );
+            alerts.add(dangerousAlert);
         }
 
         /*
@@ -483,18 +353,11 @@ public final class ProcessMonitorService {
          * 3. CPU / RAM THRESHOLD
          * ---------------------------------------------------------
          */
-        List<AlertLog> thresholdAlerts =
-                thresholdChecker.check(
-                        process,
-                        resource.getCpuPercent(),
-                        resource.getMemoryPercent()
-                );
+        List<AlertLog> thresholdAlerts = thresholdChecker.check(process, resource.getCpuPercent(), resource.getMemoryPercent());
 
         if (thresholdAlerts != null) {
 
-            alerts.addAll(
-                    thresholdAlerts
-            );
+            alerts.addAll(thresholdAlerts);
         }
 
         /*
@@ -510,63 +373,37 @@ public final class ProcessMonitorService {
          * Process đã tồn tại trước baseline
          *     -> cảnh báo nhưng không kill ngay.
          */
-        AlertLog whitelistAlert =
-                whitelist.check(
-                        process
-                );
+        AlertLog whitelistAlert = whitelist.check(process);
 
         if (whitelistAlert != null) {
 
             if (isNewProcess) {
 
-                whitelistAlert.setMessage(
-                        whitelistAlert.getMessage()
-                                + " [MỚI - đã tự động chặn]"
-                );
+                whitelistAlert.setMessage(whitelistAlert.getMessage() + " [MỚI - đã tự động chặn]");
 
-                alerts.add(
-                        whitelistAlert
-                );
+                alerts.add(whitelistAlert);
 
                 /*
                  * Tự động kill process mới
                  * không nằm whitelist.
                  */
-                ProcessActionResult killResult =
-                        processControl.kill(
-                                process.getPid()
-                        );
+                ProcessActionResult killResult = processControl.kill(process.getPid());
 
                 if (killResult.isSuccess()) {
 
-                    AlertLog killAlert =
-                            new AlertLog();
+                    AlertLog killAlert = new AlertLog();
 
-                    killAlert.setPid(
-                            process.getPid()
-                    );
+                    killAlert.setPid(process.getPid());
 
-                    killAlert.setProcessName(
-                            process.getName()
-                    );
+                    killAlert.setProcessName(process.getName());
 
-                    killAlert.setExePath(
-                            process.getExePath()
-                    );
+                    killAlert.setExePath(process.getExePath());
 
-                    killAlert.setUserName(
-                            process.getUserName()
-                    );
+                    killAlert.setUserName(process.getUserName());
 
-                    killAlert.setMessage(
-                            "→ Đã TỰ ĐỘNG KILL "
-                                    + "(tiến trình mới, "
-                                    + "không nằm trong whitelist)."
-                    );
+                    killAlert.setMessage("→ Đã TỰ ĐỘNG KILL " + "(tiến trình mới, " + "không nằm trong whitelist).");
 
-                    alerts.add(
-                            killAlert
-                    );
+                    alerts.add(killAlert);
 
                 } else {
 
@@ -574,33 +411,19 @@ public final class ProcessMonitorService {
                      * Kill thất bại cũng phải ghi nhận
                      * để người dùng biết.
                      */
-                    AlertLog killFailedAlert =
-                            new AlertLog();
+                    AlertLog killFailedAlert = new AlertLog();
 
-                    killFailedAlert.setPid(
-                            process.getPid()
-                    );
+                    killFailedAlert.setPid(process.getPid());
 
-                    killFailedAlert.setProcessName(
-                            process.getName()
-                    );
+                    killFailedAlert.setProcessName(process.getName());
 
-                    killFailedAlert.setExePath(
-                            process.getExePath()
-                    );
+                    killFailedAlert.setExePath(process.getExePath());
 
-                    killFailedAlert.setUserName(
-                            process.getUserName()
-                    );
+                    killFailedAlert.setUserName(process.getUserName());
 
-                    killFailedAlert.setMessage(
-                            "→ Không thể tự động KILL: "
-                                    + killResult.getMessage()
-                    );
+                    killFailedAlert.setMessage("→ Không thể tự động KILL: " + killResult.getMessage());
 
-                    alerts.add(
-                            killFailedAlert
-                    );
+                    alerts.add(killFailedAlert);
                 }
 
             } else {
@@ -609,21 +432,13 @@ public final class ProcessMonitorService {
                  * Process đã tồn tại trước khi
                  * bật/bắt đầu giám sát.
                  */
-                whitelistAlert.setMessage(
-                        whitelistAlert.getMessage()
-                                + " [Đã chạy từ trước khi "
-                                + "bật giám sát - không tự động xử lý]"
-                );
+                whitelistAlert.setMessage(whitelistAlert.getMessage() + " [Đã chạy từ trước khi " + "bật giám sát - không tự động xử lý]");
 
-                alerts.add(
-                        whitelistAlert
-                );
+                alerts.add(whitelistAlert);
             }
         }
 
-        snapshot.setAlerts(
-                alerts
-        );
+        snapshot.setAlerts(alerts);
 
         return snapshot;
     }
@@ -631,44 +446,21 @@ public final class ProcessMonitorService {
     /**
      * Tạo alert từ RiskScoreResult.
      */
-    private AlertLog createRiskAlert(
-            ProcessInfo process,
-            RiskScoreResult risk
-    ) {
+    private AlertLog createRiskAlert(ProcessInfo process, RiskScoreResult risk) {
 
-        AlertLog alert =
-                new AlertLog();
+        AlertLog alert = new AlertLog();
 
-        alert.setPid(
-                process.getPid()
-        );
+        alert.setPid(process.getPid());
 
-        alert.setProcessName(
-                process.getName()
-        );
+        alert.setProcessName(process.getName());
 
-        alert.setExePath(
-                process.getExePath()
-        );
+        alert.setExePath(process.getExePath());
 
-        alert.setUserName(
-                process.getUserName()
-        );
+        alert.setUserName(process.getUserName());
 
-        String reason =
-                risk.getReasons() == null
-                        ? ""
-                        : String.join(
-                        "; ",
-                        risk.getReasons()
-                );
+        String reason = risk.getReasons() == null ? "" : String.join("; ", risk.getReasons());
 
-        alert.setMessage(
-                "[RỦI RO "
-                        + risk.getScore()
-                        + "/100] "
-                        + reason
-        );
+        alert.setMessage("[RỦI RO " + risk.getScore() + "/100] " + reason);
 
         return alert;
     }
@@ -679,40 +471,20 @@ public final class ProcessMonitorService {
      * =============================================================
      */
 
-    public ProcessActionResult kill(
-            int pid
-    ) {
-        return processControl.kill(
-                pid
-        );
+    public ProcessActionResult kill(int pid) {
+        return processControl.kill(pid);
     }
 
-    public ProcessActionResult stop(
-            int pid
-    ) {
-        return processControl.stop(
-                pid
-        );
+    public ProcessActionResult stop(int pid) {
+        return processControl.stop(pid);
     }
 
-    public ProcessActionResult continueProcess(
-            int pid
-    ) {
-        return processControl.continueProcess(
-                pid
-        );
+    public ProcessActionResult continueProcess(int pid) {
+        return processControl.continueProcess(pid);
     }
 
-    public ProcessActionResult restart(
-            int pid,
-            String exePath,
-            String cmdLine
-    ) {
-        return processControl.restart(
-                pid,
-                exePath,
-                cmdLine
-        );
+    public ProcessActionResult restart(int pid, String exePath, String cmdLine) {
+        return processControl.restart(pid, exePath, cmdLine);
     }
 
     /**
@@ -728,11 +500,7 @@ public final class ProcessMonitorService {
     /**
      * Kết quả của một lần quét.
      */
-    public record ScanResult(
-            List<ProcessRowViewModel> rows,
-            Set<Integer> currentPids,
-            Set<Integer> newPids,
-            boolean firstScan
-    ) {
+    public record ScanResult(List<ProcessRowViewModel> rows, Set<Integer> currentPids, Set<Integer> newPids,
+                             boolean firstScan) {
     }
 }
