@@ -118,7 +118,10 @@ public final class NetworkMonitorService {
                     c.setRemotePort(remotePort);
                     c.setState(tcp ? TCP_STATES.getOrDefault(f[3].toUpperCase(Locale.ROOT), f[3]) : "");
                     c.setSampledAt(LocalDateTime.now());
-
+                    System.out.println("--------------------------");
+                    System.out.println("local port: "+ localPort);
+                    System.out.println("remotePort : "+ remotePort);
+                    System.out.println("pid : "+ c.getPid());
                     out.add(c);
 
                 } catch (Exception e) {
