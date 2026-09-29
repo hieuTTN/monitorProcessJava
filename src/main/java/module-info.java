@@ -11,6 +11,8 @@ module com.app.monitorprocess {
 
     // Package root
     opens com.app.monitorprocess to javafx.fxml;
+    opens com.app.monitorprocess.enums to com.fasterxml.jackson.databind;
+
     exports com.app.monitorprocess;
 
     // Cấp quyền cho javafx.fxml truy cập vào Controller (Giải quyết lỗi IllegalAccessException)
@@ -20,6 +22,6 @@ module com.app.monitorprocess {
     // Cấp quyền cho javafx.base/fxml đọc các model (cho TableView, ListView,...)
     opens com.app.monitorprocess.models to javafx.base, javafx.fxml;
     exports com.app.monitorprocess.models;
-
+    exports com.app.monitorprocess.enums;
 
 }
