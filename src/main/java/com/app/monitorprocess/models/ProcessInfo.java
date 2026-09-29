@@ -25,7 +25,7 @@ public class ProcessInfo {
     private String name = "";
 
     /** UID của user sở hữu tiến trình. */
-    private int uid;
+    private Integer uid;
 
     /** Tên user sở hữu (map từ UID sang username, ví dụ qua /etc/passwd). */
     private String userName = "";

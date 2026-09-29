@@ -20,123 +20,132 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
 <!--
   Responsive: thanh công cụ dùng FlowPane (tự xuống dòng khi hẹp), bảng + tab chi tiết nằm trong
   SplitPane dọc (kéo chia lại được), bảng dùng chính sách cột co giãn theo chiều rộng.
 -->
-<VBox xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.app.monitorprocess.controllers.ProcessListController"
-      spacing="12">
+
+<VBox spacing="12" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.app.monitorprocess.controllers.ProcessListController">
     <padding>
-        <Insets top="20" right="20" bottom="16" left="20"/>
+        <Insets bottom="16" left="20" right="20" top="20" />
     </padding>
 
     <!-- ===== Bộ lọc / tìm kiếm ===== -->
-    <FlowPane styleClass="toolbar" hgap="8" vgap="8" alignment="CENTER_LEFT">
-        <TextField fx:id="txtSearch" promptText="Tìm theo tên, PID, user, đường dẫn..." prefWidth="300"/>
+    <FlowPane alignment="CENTER_LEFT" hgap="8" styleClass="toolbar" vgap="8">
+        <TextField fx:id="txtSearch" prefWidth="300" promptText="Tìm theo tên, PID, user, đường dẫn..." />
         <ComboBox fx:id="cboFilter" prefWidth="170" value="Tất cả tiến trình">
             <items>
                 <FXCollections fx:factory="observableArrayList">
-                    <String fx:value="Tất cả tiến trình"/>
-                    <String fx:value="Chỉ tiến trình có cảnh báo"/>
-                    <String fx:value="Đang chạy (Running)"/>
-                    <String fx:value="Đang ngủ (Sleeping)"/>
-                    <String fx:value="Đã dừng (Stopped)"/>
-                    <String fx:value="Zombie"/>
+                    <String fx:value="Tất cả tiến trình" />
+                    <String fx:value="Chỉ tiến trình có cảnh báo" />
+                    <String fx:value="Đang chạy (Running)" />
+                    <String fx:value="Đang ngủ (Sleeping)" />
+                    <String fx:value="Đã dừng (Stopped)" />
+                    <String fx:value="Zombie" />
                 </FXCollections>
             </items>
         </ComboBox>
         <ComboBox fx:id="cboSort" prefWidth="190" value="Sắp xếp: Mức rủi ro">
             <items>
                 <FXCollections fx:factory="observableArrayList">
-                    <String fx:value="Sắp xếp: Mức rủi ro"/>
-                    <String fx:value="Sắp xếp: CPU %"/>
-                    <String fx:value="Sắp xếp: RAM"/>
-                    <String fx:value="Sắp xếp: Tốc độ đọc"/>
-                    <String fx:value="Sắp xếp: Tốc độ ghi"/>
-                    <String fx:value="Sắp xếp: PID"/>
-                    <String fx:value="Sắp xếp: Tên"/>
+                    <String fx:value="Sắp xếp: Mức rủi ro" />
+                    <String fx:value="Sắp xếp: CPU %" />
+                    <String fx:value="Sắp xếp: RAM" />
+                    <String fx:value="Sắp xếp: Tốc độ đọc" />
+                    <String fx:value="Sắp xếp: Tốc độ ghi" />
+                    <String fx:value="Sắp xếp: PID" />
+                    <String fx:value="Sắp xếp: Tên" />
                 </FXCollections>
             </items>
         </ComboBox>
-        <Button fx:id="btnRefresh" text="Làm mới" styleClass="btn-secondary" onAction="#onRefresh"/>
-        <ToggleButton fx:id="tglAutoRefresh" text="Tự động làm mới (3s)" styleClass="btn-secondary" selected="true"/>
+        <Button fx:id="btnRefresh" onAction="#onRefresh" styleClass="btn-secondary" text="Làm mới" />
+        <ToggleButton fx:id="tglAutoRefresh" selected="true" styleClass="btn-secondary" text="Tự động làm mới (3s)" />
     </FlowPane>
 
     <!-- ===== Thao tác trên tiến trình đang chọn + xuất báo cáo ===== -->
-    <FlowPane styleClass="toolbar" hgap="8" vgap="8" alignment="CENTER_LEFT">
-        <Button fx:id="btnKill" text="Kill (SIGKILL)" styleClass="btn-danger" disable="true" onAction="#onKill"/>
-        <Button fx:id="btnStop" text="Dừng (SIGSTOP)" styleClass="btn-warning" disable="true" onAction="#onStop"/>
-        <Button fx:id="btnContinue" text="Tiếp tục (SIGCONT)" styleClass="btn-success" disable="true"
-                onAction="#onContinue"/>
-        <Button fx:id="btnRestart" text="Khởi động lại" styleClass="btn-primary" disable="true"
-                onAction="#onRestart"/>
-        <Region prefWidth="16"/>
-        <Button fx:id="btnExportCsv" text="Xuất CSV" styleClass="btn-secondary" onAction="#onExportCsv"/>
-        <Button fx:id="btnExportPdf" text="Xuất PDF" styleClass="btn-secondary" onAction="#onExportPdf"/>
+    <FlowPane alignment="CENTER_LEFT" hgap="8" styleClass="toolbar" vgap="8">
+        <Button fx:id="btnKill" disable="true" onAction="#onKill" styleClass="btn-danger" text="Kill (SIGKILL)" />
+        <Button fx:id="btnStop" disable="true" onAction="#onStop" styleClass="btn-warning" text="Dừng (SIGSTOP)" />
+        <Button fx:id="btnContinue" disable="true" onAction="#onContinue" styleClass="btn-success" text="Tiếp tục (SIGCONT)" />
+        <Button fx:id="btnRestart" disable="true" onAction="#onRestart" styleClass="btn-primary" text="Khởi động lại" />
+        <Region prefWidth="16" />
+        <Button fx:id="btnExportCsv" onAction="#onExportCsv" styleClass="btn-secondary" text="Xuất CSV" />
+        <Button fx:id="btnExportPdf" onAction="#onExportPdf" styleClass="btn-secondary" text="Xuất PDF" />
     </FlowPane>
 
     <!-- ===== Bảng tiến trình (trên) + chi tiết (dưới) ===== -->
-    <SplitPane orientation="VERTICAL" dividerPositions="0.65" VBox.vgrow="ALWAYS">
+    <SplitPane dividerPositions="0.65" orientation="VERTICAL" VBox.vgrow="ALWAYS">
         <TableView fx:id="processTable" minHeight="160">
             <columnResizePolicy>
-                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN" />
             </columnResizePolicy>
             <placeholder>
-                <Label text="Chưa có dữ liệu tiến trình" styleClass="muted"/>
+                <Label styleClass="muted" text="Chưa có dữ liệu tiến trình" />
             </placeholder>
             <columns>
-                <TableColumn fx:id="colPid" text="PID" minWidth="55" prefWidth="70"/>
-                <TableColumn fx:id="colName" text="Tên tiến trình" minWidth="110" prefWidth="150"/>
-                <TableColumn fx:id="colUser" text="User" minWidth="70" prefWidth="90"/>
-                <TableColumn fx:id="colState" text="Trạng thái" minWidth="80" prefWidth="100"/>
-                <TableColumn fx:id="colCpu" text="CPU %" minWidth="60" prefWidth="70"/>
-                <TableColumn fx:id="colRam" text="RAM" minWidth="70" prefWidth="85"/>
-                <TableColumn fx:id="colIoRead" text="Đọc/s" minWidth="70" prefWidth="85"/>
-                <TableColumn fx:id="colIoWrite" text="Ghi/s" minWidth="70" prefWidth="85"/>
-                <TableColumn fx:id="colRisk" text="Rủi ro" minWidth="60" prefWidth="70"/>
-                <TableColumn fx:id="colAlert" text="Cảnh báo" minWidth="120" prefWidth="180"/>
-                <TableColumn fx:id="colExePath" text="Đường dẫn thực thi" minWidth="160" prefWidth="260"/>
+                <TableColumn fx:id="colPid" minWidth="55" prefWidth="70" text="PID" />
+                <TableColumn fx:id="colName" minWidth="110" prefWidth="150" text="Tên tiến trình" />
+                <TableColumn fx:id="colUser" minWidth="70" prefWidth="90" text="User" />
+                <TableColumn fx:id="colState" minWidth="80" prefWidth="100" text="Trạng thái" />
+                <TableColumn fx:id="colCpu" minWidth="60" prefWidth="70" text="CPU %" />
+                <TableColumn fx:id="colRam" minWidth="70" prefWidth="85" text="RAM" />
+                <TableColumn fx:id="colIoRead" minWidth="70" prefWidth="85" text="Đọc/s" />
+                <TableColumn fx:id="colIoWrite" minWidth="70" prefWidth="85" text="Ghi/s" />
+                <TableColumn fx:id="colPorts" minWidth="100" prefWidth="100" text="Port" />
+                <TableColumn fx:id="colRisk" minWidth="60" prefWidth="184.0" text="Rủi ro" />
+                <TableColumn fx:id="colAlert" minWidth="120" prefWidth="221.0" text="Cảnh báo" />
+                <TableColumn fx:id="colExePath" minWidth="160" prefWidth="260" text="Đường dẫn thực thi" />
             </columns>
         </TableView>
 
-        <TabPane tabClosingPolicy="UNAVAILABLE" minHeight="130">
+        <TabPane minHeight="130" tabClosingPolicy="UNAVAILABLE">
             <Tab text="Chi tiết tiến trình">
                 <ScrollPane fitToWidth="true" styleClass="transparent-scroll">
                     <GridPane hgap="16" vgap="6">
                         <padding>
-                            <Insets top="12" right="12" bottom="12" left="12"/>
+                            <Insets bottom="12" left="12" right="12" top="12" />
                         </padding>
                         <columnConstraints>
-                            <ColumnConstraints minWidth="130" prefWidth="150"/>
-                            <ColumnConstraints hgrow="ALWAYS" minWidth="100"/>
+                            <ColumnConstraints minWidth="130" prefWidth="150" />
+                            <ColumnConstraints hgrow="ALWAYS" minWidth="100" />
                         </columnConstraints>
 
-                        <Label GridPane.rowIndex="0" GridPane.columnIndex="0" styleClass="field-label" text="PID / PPID"/>
-                        <Label fx:id="lblDetailPid" GridPane.rowIndex="0" GridPane.columnIndex="1" text="-"/>
+                        <Label styleClass="field-label" text="PID / PPID" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                        <Label fx:id="lblDetailPid" text="-" GridPane.columnIndex="1" GridPane.rowIndex="0" />
 
-                        <Label GridPane.rowIndex="1" GridPane.columnIndex="0" styleClass="field-label" text="User (UID)"/>
-                        <Label fx:id="lblDetailUser" GridPane.rowIndex="1" GridPane.columnIndex="1" text="-"/>
+                        <Label styleClass="field-label" text="User (UID)" GridPane.columnIndex="0" GridPane.rowIndex="1" />
+                        <Label fx:id="lblDetailUser" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
 
-                        <Label GridPane.rowIndex="2" GridPane.columnIndex="0" styleClass="field-label" text="Trạng thái"/>
-                        <Label fx:id="lblDetailState" GridPane.rowIndex="2" GridPane.columnIndex="1" text="-"/>
+                        <Label styleClass="field-label" text="Trạng thái" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                        <Label fx:id="lblDetailState" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
 
-                        <Label GridPane.rowIndex="3" GridPane.columnIndex="0" styleClass="field-label" text="Thời điểm khởi tạo"/>
-                        <Label fx:id="lblDetailStart" GridPane.rowIndex="3" GridPane.columnIndex="1" text="-"/>
+                        <Label styleClass="field-label" text="Thời điểm khởi tạo" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+                        <Label fx:id="lblDetailStart" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
 
-                        <Label GridPane.rowIndex="4" GridPane.columnIndex="0" styleClass="field-label" text="Câu lệnh (cmdline)"/>
-                        <Label fx:id="lblDetailCmdLine" GridPane.rowIndex="4" GridPane.columnIndex="1" wrapText="true" text="-"/>
+                        <Label styleClass="field-label" text="Câu lệnh (cmdline)" GridPane.columnIndex="0" GridPane.rowIndex="4" />
+                        <Label fx:id="lblDetailCmdLine" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="4" />
 
-                        <Label GridPane.rowIndex="5" GridPane.columnIndex="0" styleClass="field-label" text="File thực thi (exe)"/>
-                        <Label fx:id="lblDetailExePath" GridPane.rowIndex="5" GridPane.columnIndex="1" wrapText="true" text="-"/>
+                        <Label styleClass="field-label" text="File thực thi (exe)" GridPane.columnIndex="0" GridPane.rowIndex="5" />
+                        <Label fx:id="lblDetailExePath" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5" />
 
-                        <Label GridPane.rowIndex="6" GridPane.columnIndex="0" styleClass="field-label" text="SHA-256"/>
-                        <Label fx:id="lblDetailSha256" GridPane.rowIndex="6" GridPane.columnIndex="1" wrapText="true" text="-"/>
+                        <Label styleClass="field-label" text="SHA-256" GridPane.columnIndex="0" GridPane.rowIndex="6" />
+                        <Label fx:id="lblDetailSha256" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="6" />
 
-                        <Label GridPane.rowIndex="7" GridPane.columnIndex="0" styleClass="field-label" text="Điểm rủi ro &amp; lý do"/>
-                        <Label fx:id="lblDetailRisk" GridPane.rowIndex="7" GridPane.columnIndex="1" wrapText="true" text="-"/>
+                        <Label styleClass="field-label" text="Điểm rủi ro &amp; lý do" GridPane.columnIndex="0" GridPane.rowIndex="7" />
+                        <Label fx:id="lblDetailRisk" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="7" />
+                  <rowConstraints>
+                     <RowConstraints />
+                     <RowConstraints />
+                     <RowConstraints />
+                     <RowConstraints />
+                     <RowConstraints />
+                     <RowConstraints />
+                     <RowConstraints />
+                     <RowConstraints />
+                  </rowConstraints>
                     </GridPane>
                 </ScrollPane>
             </Tab>
@@ -144,33 +153,33 @@
             <Tab text="Kết nối mạng">
                 <TableView fx:id="networkTable">
                     <columnResizePolicy>
-                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN" />
                     </columnResizePolicy>
                     <placeholder>
-                        <Label text="Tiến trình này không có kết nối mạng" styleClass="muted"/>
+                        <Label styleClass="muted" text="Tiến trình này không có kết nối mạng" />
                     </placeholder>
                     <columns>
-                        <TableColumn fx:id="colNetProto" text="Giao thức" minWidth="70" prefWidth="80"/>
-                        <TableColumn fx:id="colNetLocalAddr" text="Địa chỉ cục bộ" minWidth="110" prefWidth="160"/>
-                        <TableColumn fx:id="colNetLocalPort" text="Cổng cục bộ" minWidth="80" prefWidth="100"/>
-                        <TableColumn fx:id="colNetRemoteAddr" text="Địa chỉ từ xa" minWidth="110" prefWidth="160"/>
-                        <TableColumn fx:id="colNetRemotePort" text="Cổng từ xa" minWidth="80" prefWidth="100"/>
-                        <TableColumn fx:id="colNetState" text="Trạng thái" minWidth="90" prefWidth="120"/>
+                        <TableColumn fx:id="colNetProto" minWidth="70" prefWidth="80" text="Giao thức" />
+                        <TableColumn fx:id="colNetLocalAddr" minWidth="110" prefWidth="160" text="Địa chỉ cục bộ" />
+                        <TableColumn fx:id="colNetLocalPort" minWidth="80" prefWidth="100" text="Cổng cục bộ" />
+                        <TableColumn fx:id="colNetRemoteAddr" minWidth="110" prefWidth="160" text="Địa chỉ từ xa" />
+                        <TableColumn fx:id="colNetRemotePort" minWidth="80" prefWidth="100" text="Cổng từ xa" />
+                        <TableColumn fx:id="colNetState" minWidth="90" prefWidth="120" text="Trạng thái" />
                     </columns>
                 </TableView>
             </Tab>
 
             <Tab text="Cảnh báo của tiến trình">
-                <ListView fx:id="lstProcessAlerts"/>
+                <ListView fx:id="lstProcessAlerts" />
             </Tab>
         </TabPane>
     </SplitPane>
 
     <!-- ===== Tóm tắt ===== -->
-    <HBox spacing="24" alignment="CENTER_LEFT">
-        <Label fx:id="lblTotalProcesses" styleClass="hint" text="Tổng: 0 tiến trình"/>
-        <Label fx:id="lblWarningCount" styleClass="hint" text="Cảnh báo: 0"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="lblLastRefresh" styleClass="hint" text="Cập nhật lần cuối: -"/>
+    <HBox alignment="CENTER_LEFT" spacing="24">
+        <Label fx:id="lblTotalProcesses" styleClass="hint" text="Tổng: 0 tiến trình" />
+        <Label fx:id="lblWarningCount" styleClass="hint" text="Cảnh báo: 0" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Label fx:id="lblLastRefresh" styleClass="hint" text="Cập nhật lần cuối: -" />
     </HBox>
 </VBox>
