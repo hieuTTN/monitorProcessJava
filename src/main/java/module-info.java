@@ -8,6 +8,7 @@ module com.app.monitorprocess {
     requires java.net.http;
     requires com.fasterxml.jackson.databind;
     requires com.fasterxml.jackson.datatype.jsr310;
+    requires org.xerial.sqlitejdbc;
 
     // Package root
     opens com.app.monitorprocess to javafx.fxml;
