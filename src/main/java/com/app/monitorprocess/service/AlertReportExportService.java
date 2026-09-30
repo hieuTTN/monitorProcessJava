@@ -25,14 +25,30 @@ public final class AlertReportExportService {
     private static final DateTimeFormatter DISPLAY_TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    public static Path getActualUserHome() {
+        // 1. Kiểm tra nếu chạy qua sudo, ưu tiên đọc biến HOME của user gốc
+        String envHome = System.getenv("HOME");
+        if (envHome != null && !envHome.equals("/root")) {
+            return Path.of(envHome);
+        }
+
+        // 2. Nếu HOME bị chuyển thành /root, lấy theo SUDO_USER
+        String sudoUser = System.getenv("SUDO_USER");
+        if (sudoUser != null && !sudoUser.isBlank()) {
+            return Path.of("/home", sudoUser);
+        }
+
+        // 3. Chạy bình thường không qua sudo
+        return Path.of(System.getProperty("user.home"));
+    }
+
     public Path exportCsv(
             List<AlertHistoryService.AlertHistoryRecord> records,
             Path directory
     ) throws IOException {
-
-        Files.createDirectories(directory);
-
-        Path file = directory.resolve(
+        Path dir = getActualUserHome().resolve(Path.of("monitor-process", "report"));
+        Files.createDirectories(dir);
+        Path file = dir.resolve(
                 "lich_su_canh_bao_" + LocalDateTime.now().format(FILE_TIME) + ".csv"
         );
 
@@ -70,6 +86,8 @@ public final class AlertReportExportService {
         if (parent != null) {
             Files.createDirectories(parent);
         }
+
+
 
         List<String> lines = new ArrayList<>();
         lines.add("LICH SU CANH BAO");

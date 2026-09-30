@@ -10,6 +10,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.Region;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -123,14 +124,17 @@ public class AlertsController {
                         if (pdf) {
                             String timestamp = java.time.LocalDateTime.now()
                                     .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-                            Path file = directory.resolve(
+                            Path dir = AlertReportExportService.getActualUserHome().resolve(Path.of("monitor-process", "report"));
+                            Files.createDirectories(dir);
+                            Path file = dir.resolve(
                                     "lich_su_canh_bao_" + timestamp + ".pdf"
                             );
 
                             reportExport.exportPdf(records, filter, file);
                             showInfo("Đã xuất PDF", "File:\n" + file +
                                     "\nSố bản ghi: " + records.size());
-                        } else {
+                        }
+                        else {
                             Path file = reportExport.exportCsv(records, directory);
                             showInfo("Đã xuất CSV", "File:\n" + file +
                                     "\nSố bản ghi: " + records.size());

@@ -4,6 +4,7 @@ import com.app.monitorprocess.models.AlertLog;
 import com.app.monitorprocess.models.NetworkConnection;
 import com.app.monitorprocess.models.ProcessActionResult;
 import com.app.monitorprocess.models.ProcessInfo;
+import com.app.monitorprocess.service.AlertReportExportService;
 import com.app.monitorprocess.service.HashService;
 import com.app.monitorprocess.service.process.ProcessMonitorService;
 import com.app.monitorprocess.service.process.ReportExportService;
@@ -29,6 +30,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.Region;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -758,10 +760,10 @@ public class ProcessListController {
     private void onExportCsv(ActionEvent event) {
 
         try {
+            Path dir = AlertReportExportService.getActualUserHome().resolve(Path.of("monitor-process", "report"));
+            Files.createDirectories(dir);
 
-            Path directory = Path.of(System.getProperty("user.home"), "monitor-process", "reports");
-
-            ReportExportService.ExportedCsv exported = reportExport.exportCsv(new ArrayList<>(allRows), directory);
+            ReportExportService.ExportedCsv exported = reportExport.exportCsv(new ArrayList<>(allRows), dir);
 
             showMessage(Alert.AlertType.INFORMATION, "Đã xuất CSV:\n" + "Process hợp lệ: " + exported.valid() + "\n" + "Process vi phạm: " + exported.violations());
 
@@ -781,12 +783,12 @@ public class ProcessListController {
     private void onExportPdf(ActionEvent event) {
 
         try {
-
-            Path directory = Path.of(System.getProperty("user.home"), "monitor-process", "reports");
+            Path dir = AlertReportExportService.getActualUserHome().resolve(Path.of("monitor-process", "report"));
+            Files.createDirectories(dir);
 
             String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
 
-            Path pdf = directory.resolve("bao_cao_tien_trinh_" + timestamp + ".pdf");
+            Path pdf = dir.resolve("bao_cao_tien_trinh_" + timestamp + ".pdf");
 
             reportExport.exportPdf(new ArrayList<>(allRows), pdf);
 
