@@ -62,15 +62,16 @@
             </items>
         </ComboBox>
         <Button fx:id="btnRefresh" onAction="#onRefresh" styleClass="btn-secondary" text="Làm mới" />
-        <ToggleButton fx:id="tglAutoRefresh" selected="true" styleClass="btn-secondary" text="Tự động làm mới (3s)" />
+        <ToggleButton fx:id="tglAutoRefresh" selected="false" styleClass="btn-secondary" text="Tự động làm mới (3s)" />
     </FlowPane>
 
     <!-- ===== Thao tác trên tiến trình đang chọn + xuất báo cáo ===== -->
     <FlowPane alignment="CENTER_LEFT" hgap="8" styleClass="toolbar" vgap="8">
-        <Button fx:id="btnKill" disable="true" onAction="#onKill" styleClass="btn-danger" text="Kill (SIGKILL)" />
-        <Button fx:id="btnStop" disable="true" onAction="#onStop" styleClass="btn-warning" text="Dừng (SIGSTOP)" />
-        <Button fx:id="btnContinue" disable="true" onAction="#onContinue" styleClass="btn-success" text="Tiếp tục (SIGCONT)" />
-        <Button fx:id="btnRestart" disable="true" onAction="#onRestart" styleClass="btn-primary" text="Khởi động lại" />
+        <Button fx:id="btnKill" disable="true" onAction="#onKill" styleClass="btn-danger" text="Kill (SIGKILL)"/>
+        <Button fx:id="btnStop" disable="true" onAction="#onStop" styleClass="btn-warning" text="Dừng (SIGSTOP)"/>
+        <Button fx:id="btnContinue" disable="true" onAction="#onContinue" styleClass="btn-success"
+                text="Tiếp tục (SIGCONT)"/>
+        <Button fx:id="btnRestart" disable="true" onAction="#onRestart" styleClass="btn-primary" text="Khởi động lại"/>
         <Region prefWidth="16" />
         <Button fx:id="btnExportCsv" onAction="#onExportCsv" styleClass="btn-secondary" text="Xuất CSV" />
         <Button fx:id="btnExportPdf" onAction="#onExportPdf" styleClass="btn-secondary" text="Xuất PDF" />

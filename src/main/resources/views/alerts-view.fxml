@@ -14,6 +14,8 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.Pagination?>
+
 
 <VBox stylesheets="@../css/app.css" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.app.monitorprocess.controllers.AlertsController"
@@ -59,6 +61,7 @@
     </FlowPane>
 
     <FlowPane styleClass="toolbar" hgap="8" vgap="8" alignment="CENTER_LEFT">
+        <Button fx:id="btnRefresh" text="Làm mới" styleClass="btn-secondary" onAction="#onRefresh"/>
         <Button fx:id="btnExportCsv" text="Xuất CSV" styleClass="btn-secondary" onAction="#onExportCsv"/>
         <Button fx:id="btnExportPdf" text="Xuất PDF" styleClass="btn-secondary" onAction="#onExportPdf"/>
         <Button fx:id="btnClear" text="Xóa toàn bộ lịch sử" styleClass="btn-danger" onAction="#onClearHistory"/>
@@ -83,6 +86,9 @@
             <TableColumn fx:id="colExePath" text="Đường dẫn thực thi" minWidth="140" prefWidth="240"/>
         </columns>
     </TableView>
+    <Pagination
+            fx:id="pagination"
+            maxPageIndicatorCount="10"/>
 
     <HBox spacing="24" alignment="CENTER_LEFT">
         <Label fx:id="lblTotal" styleClass="hint" text="Tổng: 0"/>

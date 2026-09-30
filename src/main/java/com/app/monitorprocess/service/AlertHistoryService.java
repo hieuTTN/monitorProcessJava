@@ -1,6 +1,6 @@
 package com.app.monitorprocess.service;
 
-import com.app.monitorprocess.enums.ActionTaken;
+import com.app.monitorprocess.dto.PageResult;
 import com.app.monitorprocess.enums.AlertSeverity;
 import com.app.monitorprocess.enums.AlertType;
 import com.app.monitorprocess.models.AlertLog;
@@ -17,17 +17,16 @@ import java.util.List;
 
 /**
  * Lưu lịch sử cảnh báo vào SQLite.
- *
+ * <p>
  * Database:
- *     ~/monitor-process/data/history.db
- *
+ * ~/monitor-process/data/history.db
+ * <p>
  * Khi chạy ứng dụng bằng sudo:
- *     /home/<SUDO_USER>/monitor-process/data/history.db
+ * /home/<SUDO_USER>/monitor-process/data/history.db
  */
 public final class AlertHistoryService {
 
-    private static final DateTimeFormatter DB_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter DB_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final Path databasePath;
     private final String jdbcUrl;
@@ -45,10 +44,10 @@ public final class AlertHistoryService {
 
     /**
      * Xác định thư mục home của user thật.
-     *
+     * <p>
      * Nếu chạy:
-     *     sudo java ...
-     *
+     * sudo java ...
+     * <p>
      * System.getProperty("user.home") có thể trả về /root.
      * Vì vậy ưu tiên SUDO_USER.
      */
@@ -67,10 +66,7 @@ public final class AlertHistoryService {
             home = Paths.get(System.getProperty("user.home"));
         }
 
-        return home
-                .resolve("monitor-process")
-                .resolve("data")
-                .resolve("history.db");
+        return home.resolve("monitor-process").resolve("data").resolve("history.db");
     }
 
     /**
@@ -86,60 +82,56 @@ public final class AlertHistoryService {
                 Files.createDirectories(parent);
             }
 
-            try (Connection connection = openConnection();
-                 Statement statement = connection.createStatement()) {
+            try (Connection connection = openConnection(); Statement statement = connection.createStatement()) {
 
                 statement.execute("""
-                    CREATE TABLE IF NOT EXISTS alert_history (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-                        timestamp TEXT NOT NULL,
-
-                        pid INTEGER NOT NULL,
-
-                        process_name TEXT,
-
-                        user_name TEXT,
-
-                        exe_path TEXT,
-
-                        alert_type TEXT,
-
-                        severity TEXT,
-
-                        message TEXT,
-
-                        action TEXT
-                    )
-                    """);
-
-                statement.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_alert_history_timestamp
-                    ON alert_history(timestamp)
-                    """);
+                        CREATE TABLE IF NOT EXISTS alert_history (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        
+                            timestamp TEXT NOT NULL,
+                        
+                            pid INTEGER NOT NULL,
+                        
+                            process_name TEXT,
+                        
+                            user_name TEXT,
+                        
+                            exe_path TEXT,
+                        
+                            alert_type TEXT,
+                        
+                            severity TEXT,
+                        
+                            message TEXT,
+                        
+                            action TEXT
+                        )
+                        """);
 
                 statement.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_alert_history_pid
-                    ON alert_history(pid)
-                    """);
+                        CREATE INDEX IF NOT EXISTS idx_alert_history_timestamp
+                        ON alert_history(timestamp)
+                        """);
 
                 statement.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_alert_history_type
-                    ON alert_history(alert_type)
-                    """);
+                        CREATE INDEX IF NOT EXISTS idx_alert_history_pid
+                        ON alert_history(pid)
+                        """);
 
                 statement.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_alert_history_severity
-                    ON alert_history(severity)
-                    """);
+                        CREATE INDEX IF NOT EXISTS idx_alert_history_type
+                        ON alert_history(alert_type)
+                        """);
+
+                statement.execute("""
+                        CREATE INDEX IF NOT EXISTS idx_alert_history_severity
+                        ON alert_history(severity)
+                        """);
             }
 
         } catch (Exception e) {
 
-            throw new RuntimeException(
-                    "Không thể khởi tạo SQLite database: " + databasePath,
-                    e
-            );
+            throw new RuntimeException("Không thể khởi tạo SQLite database: " + databasePath, e);
         }
     }
 
@@ -174,82 +166,45 @@ public final class AlertHistoryService {
         }
 
         String sql = """
-            INSERT INTO alert_history (
-                timestamp,
-                pid,
-                process_name,
-                user_name,
-                exe_path,
-                alert_type,
-                severity,
-                message,
-                action
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """;
+                INSERT INTO alert_history (
+                    timestamp,
+                    pid,
+                    process_name,
+                    user_name,
+                    exe_path,
+                    alert_type,
+                    severity,
+                    message,
+                    action
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(
-                    1,
-                    formatTime(alert.getTimestamp())
-            );
+            statement.setString(1, formatTime(alert.getTimestamp()));
 
-            statement.setInt(
-                    2,
-                    alert.getPid()
-            );
+            statement.setInt(2, alert.getPid());
 
-            statement.setString(
-                    3,
-                    safe(alert.getProcessName())
-            );
+            statement.setString(3, safe(alert.getProcessName()));
 
-            statement.setString(
-                    4,
-                    safe(alert.getUserName())
-            );
+            statement.setString(4, safe(alert.getUserName()));
 
-            statement.setString(
-                    5,
-                    safe(alert.getExePath())
-            );
+            statement.setString(5, safe(alert.getExePath()));
 
-            statement.setString(
-                    6,
-                    alert.getType() == null
-                            ? ""
-                            : alert.getType().getDisplayName()
-            );
+            statement.setString(6, alert.getType() == null ? "" : alert.getType().getDisplayName());
 
-            statement.setString(
-                    7,
-                    alert.getSeverity() == null
-                            ? ""
-                            : alert.getSeverity().getDisplayName()
-            );
+            statement.setString(7, alert.getSeverity() == null ? "" : alert.getSeverity().getDisplayName());
 
-            statement.setString(
-                    8,
-                    safe(alert.getMessage())
-            );
+            statement.setString(8, safe(alert.getMessage()));
 
-            statement.setString(
-                    9,
-                    alert.getAction() == null
-                            ? ""
-                            : alert.getAction().getDisplayName()
-            );
+            statement.setString(9, alert.getAction() == null ? "" : alert.getAction().getDisplayName());
 
             statement.executeUpdate();
 
         } catch (SQLException e) {
 
-            System.err.println(
-                    "[AlertHistory] Không lưu được cảnh báo: "
-                            + e.getMessage()
-            );
+            System.err.println("[AlertHistory] Không lưu được cảnh báo: " + e.getMessage());
         }
     }
 
@@ -259,53 +214,52 @@ public final class AlertHistoryService {
     public List<AlertHistoryRecord> findAll() {
 
         String sql = """
-            SELECT
-                id,
-                timestamp,
-                pid,
-                process_name,
-                user_name,
-                exe_path,
-                alert_type,
-                severity,
-                message,
-                action
-            FROM alert_history
-            ORDER BY id DESC
-            """;
+                SELECT
+                    id,
+                    timestamp,
+                    pid,
+                    process_name,
+                    user_name,
+                    exe_path,
+                    alert_type,
+                    severity,
+                    message,
+                    action
+                FROM alert_history
+                ORDER BY id DESC
+                """;
 
         return query(sql);
     }
 
     /**
      * Lấy lịch sử giới hạn số lượng.
-     *
+     * <p>
      * Ví dụ:
      * findLatest(500)
      */
     public List<AlertHistoryRecord> findLatest(int limit) {
 
         String sql = """
-            SELECT
-                id,
-                timestamp,
-                pid,
-                process_name,
-                user_name,
-                exe_path,
-                alert_type,
-                severity,
-                message,
-                action
-            FROM alert_history
-            ORDER BY id DESC
-            LIMIT ?
-            """;
+                SELECT
+                    id,
+                    timestamp,
+                    pid,
+                    process_name,
+                    user_name,
+                    exe_path,
+                    alert_type,
+                    severity,
+                    message,
+                    action
+                FROM alert_history
+                ORDER BY id DESC
+                LIMIT ?
+                """;
 
         List<AlertHistoryRecord> result = new ArrayList<>();
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, Math.max(1, limit));
 
@@ -318,10 +272,7 @@ public final class AlertHistoryService {
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không đọc được lịch sử cảnh báo",
-                    e
-            );
+            throw new RuntimeException("Không đọc được lịch sử cảnh báo", e);
         }
 
         return result;
@@ -333,26 +284,25 @@ public final class AlertHistoryService {
     public List<AlertHistoryRecord> findByPid(int pid) {
 
         String sql = """
-            SELECT
-                id,
-                timestamp,
-                pid,
-                process_name,
-                user_name,
-                exe_path,
-                alert_type,
-                severity,
-                message,
-                action
-            FROM alert_history
-            WHERE pid = ?
-            ORDER BY id DESC
-            """;
+                SELECT
+                    id,
+                    timestamp,
+                    pid,
+                    process_name,
+                    user_name,
+                    exe_path,
+                    alert_type,
+                    severity,
+                    message,
+                    action
+                FROM alert_history
+                WHERE pid = ?
+                ORDER BY id DESC
+                """;
 
         List<AlertHistoryRecord> result = new ArrayList<>();
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, pid);
 
@@ -365,10 +315,7 @@ public final class AlertHistoryService {
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không đọc được lịch sử PID " + pid,
-                    e
-            );
+            throw new RuntimeException("Không đọc được lịch sử PID " + pid, e);
         }
 
         return result;
@@ -377,61 +324,47 @@ public final class AlertHistoryService {
     /**
      * Lấy cảnh báo trong khoảng ngày.
      */
-    public List<AlertHistoryRecord> findByDate(
-            LocalDate from,
-            LocalDate to
-    ) {
+    public List<AlertHistoryRecord> findByDate(LocalDate from, LocalDate to) {
 
         StringBuilder sql = new StringBuilder("""
-            SELECT
-                id,
-                timestamp,
-                pid,
-                process_name,
-                user_name,
-                exe_path,
-                alert_type,
-                severity,
-                message,
-                action
-            FROM alert_history
-            WHERE 1 = 1
-            """);
+                SELECT
+                    id,
+                    timestamp,
+                    pid,
+                    process_name,
+                    user_name,
+                    exe_path,
+                    alert_type,
+                    severity,
+                    message,
+                    action
+                FROM alert_history
+                WHERE 1 = 1
+                """);
 
         List<Object> parameters = new ArrayList<>();
 
         if (from != null) {
 
             sql.append(" AND timestamp >= ?");
-            parameters.add(
-                    from.atStartOfDay().format(DB_TIME_FORMAT)
-            );
+            parameters.add(from.atStartOfDay().format(DB_TIME_FORMAT));
         }
 
         if (to != null) {
 
             sql.append(" AND timestamp < ?");
-            parameters.add(
-                    to.plusDays(1)
-                            .atStartOfDay()
-                            .format(DB_TIME_FORMAT)
-            );
+            parameters.add(to.plusDays(1).atStartOfDay().format(DB_TIME_FORMAT));
         }
 
         sql.append(" ORDER BY id DESC");
 
         List<AlertHistoryRecord> result = new ArrayList<>();
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql.toString())) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql.toString())) {
 
             for (int i = 0; i < parameters.size(); i++) {
 
-                statement.setObject(
-                        i + 1,
-                        parameters.get(i)
-                );
+                statement.setObject(i + 1, parameters.get(i));
             }
 
             try (ResultSet rs = statement.executeQuery()) {
@@ -443,10 +376,7 @@ public final class AlertHistoryService {
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không đọc được lịch sử theo ngày",
-                    e
-            );
+            throw new RuntimeException("Không đọc được lịch sử theo ngày", e);
         }
 
         return result;
@@ -454,7 +384,7 @@ public final class AlertHistoryService {
 
     /**
      * Xóa lịch sử cũ hơn số ngày.
-     *
+     * <p>
      * Ví dụ:
      * deleteOlderThan(90)
      */
@@ -464,31 +394,22 @@ public final class AlertHistoryService {
             days = 1;
         }
 
-        LocalDateTime threshold =
-                LocalDateTime.now().minusDays(days);
+        LocalDateTime threshold = LocalDateTime.now().minusDays(days);
 
         String sql = """
-            DELETE FROM alert_history
-            WHERE timestamp < ?
-            """;
+                DELETE FROM alert_history
+                WHERE timestamp < ?
+                """;
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(
-                    1,
-                    threshold.format(DB_TIME_FORMAT)
-            );
+            statement.setString(1, threshold.format(DB_TIME_FORMAT));
 
             return statement.executeUpdate();
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không xóa được lịch sử cũ",
-                    e
-            );
+            throw new RuntimeException("Không xóa được lịch sử cũ", e);
         }
     }
 
@@ -497,19 +418,13 @@ public final class AlertHistoryService {
      */
     public int deleteAll() {
 
-        try (Connection connection = openConnection();
-             Statement statement = connection.createStatement()) {
+        try (Connection connection = openConnection(); Statement statement = connection.createStatement()) {
 
-            return statement.executeUpdate(
-                    "DELETE FROM alert_history"
-            );
+            return statement.executeUpdate("DELETE FROM alert_history");
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không thể xóa lịch sử cảnh báo",
-                    e
-            );
+            throw new RuntimeException("Không thể xóa lịch sử cảnh báo", e);
         }
     }
 
@@ -531,33 +446,23 @@ public final class AlertHistoryService {
         }
 
         String sql = """
-            SELECT COUNT(*)
-            FROM alert_history
-            WHERE severity = ?
-            """;
+                SELECT COUNT(*)
+                FROM alert_history
+                WHERE severity = ?
+                """;
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(
-                    1,
-                    severity.getDisplayName()
-            );
+            statement.setString(1, severity.getDisplayName());
 
             try (ResultSet rs = statement.executeQuery()) {
 
-                return rs.next()
-                        ? rs.getLong(1)
-                        : 0;
+                return rs.next() ? rs.getLong(1) : 0;
             }
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không đếm được cảnh báo",
-                    e
-            );
+            throw new RuntimeException("Không đếm được cảnh báo", e);
         }
     }
 
@@ -571,33 +476,23 @@ public final class AlertHistoryService {
         }
 
         String sql = """
-            SELECT COUNT(*)
-            FROM alert_history
-            WHERE alert_type = ?
-            """;
+                SELECT COUNT(*)
+                FROM alert_history
+                WHERE alert_type = ?
+                """;
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(
-                    1,
-                    type.getDisplayName()
-            );
+            statement.setString(1, type.getDisplayName());
 
             try (ResultSet rs = statement.executeQuery()) {
 
-                return rs.next()
-                        ? rs.getLong(1)
-                        : 0;
+                return rs.next() ? rs.getLong(1) : 0;
             }
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không đếm được cảnh báo",
-                    e
-            );
+            throw new RuntimeException("Không đếm được cảnh báo", e);
         }
     }
 
@@ -615,10 +510,7 @@ public final class AlertHistoryService {
 
         List<AlertHistoryRecord> result = new ArrayList<>();
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql);
-             ResultSet rs = statement.executeQuery()) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql); ResultSet rs = statement.executeQuery()) {
 
             while (rs.next()) {
                 result.add(readRecord(rs));
@@ -626,10 +518,7 @@ public final class AlertHistoryService {
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không đọc được lịch sử cảnh báo",
-                    e
-            );
+            throw new RuntimeException("Không đọc được lịch sử cảnh báo", e);
         }
 
         return result;
@@ -638,67 +527,38 @@ public final class AlertHistoryService {
     /**
      * Chuyển ResultSet thành object.
      */
-    private AlertHistoryRecord readRecord(ResultSet rs)
-            throws SQLException {
+    private AlertHistoryRecord readRecord(ResultSet rs) throws SQLException {
 
-        return new AlertHistoryRecord(
-                rs.getLong("id"),
-                parseTime(rs.getString("timestamp")),
-                rs.getInt("pid"),
-                rs.getString("process_name"),
-                rs.getString("user_name"),
-                rs.getString("exe_path"),
-                rs.getString("alert_type"),
-                rs.getString("severity"),
-                rs.getString("message"),
-                rs.getString("action")
-        );
+        return new AlertHistoryRecord(rs.getLong("id"), parseTime(rs.getString("timestamp")), rs.getInt("pid"), rs.getString("process_name"), rs.getString("user_name"), rs.getString("exe_path"), rs.getString("alert_type"), rs.getString("severity"), rs.getString("message"), rs.getString("action"));
     }
 
     private long countWhere(String where) {
 
-        String sql =
-                "SELECT COUNT(*) FROM alert_history "
-                        + where;
+        String sql = "SELECT COUNT(*) FROM alert_history " + where;
 
-        try (Connection connection = openConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql);
-             ResultSet rs = statement.executeQuery()) {
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql); ResultSet rs = statement.executeQuery()) {
 
-            return rs.next()
-                    ? rs.getLong(1)
-                    : 0;
+            return rs.next() ? rs.getLong(1) : 0;
 
         } catch (SQLException e) {
 
-            throw new RuntimeException(
-                    "Không đếm được lịch sử cảnh báo",
-                    e
-            );
+            throw new RuntimeException("Không đếm được lịch sử cảnh báo", e);
         }
     }
 
     private static String formatTime(LocalDateTime time) {
-
         if (time == null) {
             time = LocalDateTime.now();
         }
-
         return time.format(DB_TIME_FORMAT);
     }
 
     private static LocalDateTime parseTime(String value) {
-
         if (value == null || value.isBlank()) {
             return null;
         }
-
         try {
-            return LocalDateTime.parse(
-                    value,
-                    DB_TIME_FORMAT
-            );
+            return LocalDateTime.parse(value, DB_TIME_FORMAT);
         } catch (Exception e) {
             return null;
         }
@@ -708,20 +568,55 @@ public final class AlertHistoryService {
         return value == null ? "" : value;
     }
 
-    /**
-     * DTO dùng cho màn hình lịch sử.
-     */
-    public record AlertHistoryRecord(
-            long id,
-            LocalDateTime timestamp,
-            int pid,
-            String processName,
-            String userName,
-            String exePath,
-            String alertType,
-            String severity,
-            String message,
-            String action
-    ) {
+    public record AlertHistoryRecord(long id, LocalDateTime timestamp, int pid, String processName, String userName,
+                                     String exePath, String alertType, String severity, String message, String action) {
+    }
+
+    public PageResult<AlertHistoryRecord> findPage(int pageIndex, int pageSize) {
+        if (pageIndex < 0) {
+            pageIndex = 0;
+        }
+        if (pageSize < 1) {
+            pageSize = 50;
+        }
+        int offset = pageIndex * pageSize;
+        String sql = """
+                SELECT
+                    id,
+                    timestamp,
+                    pid,
+                    process_name,
+                    user_name,
+                    exe_path,
+                    alert_type,
+                    severity,
+                    message,
+                    action
+                FROM alert_history
+                ORDER BY id DESC
+                LIMIT ?
+                OFFSET ?
+                """;
+
+        List<AlertHistoryRecord> records = new ArrayList<>();
+
+        try (Connection connection = openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, pageSize);
+            statement.setInt(2, offset);
+
+            try (ResultSet rs = statement.executeQuery()) {
+
+                while (rs.next()) {
+                    records.add(readRecord(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+
+            throw new RuntimeException("Không đọc được lịch sử cảnh báo", e);
+        }
+
+        return new PageResult<>(records, count(), pageIndex, pageSize);
     }
 }

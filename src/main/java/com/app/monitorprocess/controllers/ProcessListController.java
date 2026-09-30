@@ -8,6 +8,7 @@ import com.app.monitorprocess.service.HashService;
 import com.app.monitorprocess.service.process.ProcessMonitorService;
 import com.app.monitorprocess.service.process.ReportExportService;
 import com.app.monitorprocess.utils.AppPaths;
+import com.app.monitorprocess.service.AlertHistoryService;
 
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -207,14 +208,13 @@ public class ProcessListController {
      * trực tiếp cho UI.
      */
 
-    private final ProcessMonitorService processMonitor =
-            new ProcessMonitorService();
+    private final ProcessMonitorService processMonitor = new ProcessMonitorService();
 
-    private final HashService hashService =
-            new HashService();
+    private final HashService hashService = new HashService();
 
-    private final ReportExportService reportExport =
-            new ReportExportService();
+    private final ReportExportService reportExport = new ReportExportService();
+
+    private final AlertHistoryService alertHistoryService = new AlertHistoryService();
 
     /*
      * =============================================================
@@ -222,11 +222,9 @@ public class ProcessListController {
      * =============================================================
      */
 
-    private final ObservableList<ProcessRowViewModel> rows =
-            FXCollections.observableArrayList();
+    private final ObservableList<ProcessRowViewModel> rows = FXCollections.observableArrayList();
 
-    private final ObservableList<NetworkConnection> networkRows =
-            FXCollections.observableArrayList();
+    private final ObservableList<NetworkConnection> networkRows = FXCollections.observableArrayList();
 
     /**
      * Danh sách đầy đủ.
@@ -235,8 +233,7 @@ public class ProcessListController {
      * Search/filter/sort chỉ thao tác trên danh sách này,
      * không phải scan /proc lại.
      */
-    private List<ProcessRowViewModel> allRows =
-            List.of();
+    private List<ProcessRowViewModel> allRows = List.of();
 
     private ScheduledExecutorService scheduler;
 
@@ -258,104 +255,65 @@ public class ProcessListController {
 
         configureTables();
 
-        processTable.setItems(
-                rows
-        );
+        processTable.setItems(rows);
 
-        networkTable.setItems(
-                networkRows
-        );
+        networkTable.setItems(networkRows);
 
         /*
          * Search.
          */
-        txtSearch.textProperty()
-                .addListener(
-                        (observable, oldValue, newValue) ->
-                                applyFilter()
-                );
+        txtSearch.textProperty().addListener((observable, oldValue, newValue) -> applyFilter());
 
         /*
          * Filter.
          */
-        cboFilter.valueProperty()
-                .addListener(
-                        (observable, oldValue, newValue) ->
-                                applyFilter()
-                );
+        cboFilter.valueProperty().addListener((observable, oldValue, newValue) -> applyFilter());
 
         /*
          * Sort.
          */
-        cboSort.valueProperty()
-                .addListener(
-                        (observable, oldValue, newValue) ->
-                                applyFilter()
-                );
+        cboSort.valueProperty().addListener((observable, oldValue, newValue) -> applyFilter());
 
         /*
          * Select process.
          */
-        processTable
-                .getSelectionModel()
-                .selectedItemProperty()
-                .addListener(
-                        (observable, oldValue, newValue) ->
-                                selectRow(newValue)
-                );
+        processTable.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> selectRow(newValue));
 
         /*
          * Auto refresh.
          */
-        tglAutoRefresh
-                .selectedProperty()
-                .addListener(
-                        (observable, oldValue, enabled) -> {
+        tglAutoRefresh.selectedProperty().addListener((observable, oldValue, enabled) -> {
 
-                            if (enabled) {
-                                scheduleRefresh();
-                            }
-                        }
-                );
+            if (enabled) {
+                scheduleRefresh();
+            }
+        });
 
         /*
          * Tạo scheduler trước.
          */
-        scheduler =
-                Executors.newSingleThreadScheduledExecutor(
-                        runnable -> {
+        scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
 
-                            Thread thread =
-                                    new Thread(
-                                            runnable,
-                                            "process-monitor-refresh"
-                                    );
+            Thread thread = new Thread(runnable, "process-monitor-refresh");
 
-                            thread.setDaemon(true);
+            thread.setDaemon(true);
 
-                            return thread;
-                        }
-                );
+            return thread;
+        });
 
         /*
          * Refresh định kỳ.
          *
          * Không refresh trực tiếp trên JavaFX Application Thread.
          */
-        scheduler.scheduleAtFixedRate(
-                () -> {
+        scheduler.scheduleAtFixedRate(() -> {
 
-                    if (tglAutoRefresh != null
-                            && tglAutoRefresh.isSelected()) {
+            if (tglAutoRefresh != null && tglAutoRefresh.isSelected()) {
 
-                        refreshAsync();
-                    }
+                refreshAsync();
+            }
 
-                },
-                3,
-                3,
-                TimeUnit.SECONDS
-        );
+        }, 3, 3, TimeUnit.SECONDS);
 
         /*
          * Scan lần đầu.
@@ -374,134 +332,69 @@ public class ProcessListController {
         /*
          * Process table.
          */
-        colPid.setCellValueFactory(
-                new PropertyValueFactory<>("pid")
-        );
+        colPid.setCellValueFactory(new PropertyValueFactory<>("pid"));
 
-        colName.setCellValueFactory(
-                new PropertyValueFactory<>("name")
-        );
+        colName.setCellValueFactory(new PropertyValueFactory<>("name"));
 
-        colUser.setCellValueFactory(
-                new PropertyValueFactory<>("user")
-        );
+        colUser.setCellValueFactory(new PropertyValueFactory<>("user"));
 
-        colState.setCellValueFactory(
-                new PropertyValueFactory<>("state")
-        );
+        colState.setCellValueFactory(new PropertyValueFactory<>("state"));
 
-        colCpu.setCellValueFactory(
-                new PropertyValueFactory<>("cpu")
-        );
+        colCpu.setCellValueFactory(new PropertyValueFactory<>("cpu"));
 
-        colRam.setCellValueFactory(
-                new PropertyValueFactory<>("ram")
-        );
+        colRam.setCellValueFactory(new PropertyValueFactory<>("ram"));
 
-        colIoRead.setCellValueFactory(
-                new PropertyValueFactory<>("ioRead")
-        );
+        colIoRead.setCellValueFactory(new PropertyValueFactory<>("ioRead"));
 
-        colIoWrite.setCellValueFactory(
-                new PropertyValueFactory<>("ioWrite")
-        );
+        colIoWrite.setCellValueFactory(new PropertyValueFactory<>("ioWrite"));
 
-        colPorts.setCellValueFactory(
-                new PropertyValueFactory<>("ports")
-        );
+        colPorts.setCellValueFactory(new PropertyValueFactory<>("ports"));
 
-        colRisk.setCellValueFactory(
-                new PropertyValueFactory<>("risk")
-        );
+        colRisk.setCellValueFactory(new PropertyValueFactory<>("risk"));
 
-        colAlert.setCellValueFactory(
-                new PropertyValueFactory<>("alert")
-        );
+        colAlert.setCellValueFactory(new PropertyValueFactory<>("alert"));
 
-        colExePath.setCellValueFactory(
-                new PropertyValueFactory<>("exePath")
-        );
+        colExePath.setCellValueFactory(new PropertyValueFactory<>("exePath"));
 
         /*
          * Network table.
          */
-        colNetProto.setCellValueFactory(
-                new PropertyValueFactory<>("protocol")
-        );
+        colNetProto.setCellValueFactory(new PropertyValueFactory<>("protocol"));
 
-        colNetLocalAddr.setCellValueFactory(
-                new PropertyValueFactory<>("localAddress")
-        );
+        colNetLocalAddr.setCellValueFactory(new PropertyValueFactory<>("localAddress"));
 
-        colNetLocalPort.setCellValueFactory(
-                new PropertyValueFactory<>("localPort")
-        );
+        colNetLocalPort.setCellValueFactory(new PropertyValueFactory<>("localPort"));
 
-        colNetRemoteAddr.setCellValueFactory(
-                new PropertyValueFactory<>("remoteAddress")
-        );
+        colNetRemoteAddr.setCellValueFactory(new PropertyValueFactory<>("remoteAddress"));
 
-        colNetRemotePort.setCellValueFactory(
-                new PropertyValueFactory<>("remotePort")
-        );
+        colNetRemotePort.setCellValueFactory(new PropertyValueFactory<>("remotePort"));
 
-        colNetState.setCellValueFactory(
-                new PropertyValueFactory<>("state")
-        );
+        colNetState.setCellValueFactory(new PropertyValueFactory<>("state"));
 
         /*
          * Highlight process có cảnh báo.
          */
-        processTable.setRowFactory(
-                tableView -> {
+        processTable.setRowFactory(tableView -> {
 
-                    TableRow<ProcessRowViewModel> row =
-                            new TableRow<>();
+            TableRow<ProcessRowViewModel> row = new TableRow<>();
 
-                    row.itemProperty()
-                            .addListener(
-                                    (observable,
-                                     oldItem,
-                                     newItem) ->
-                                            updateRowStyle(
-                                                    row,
-                                                    newItem
-                                            )
-                            );
+            row.itemProperty().addListener((observable, oldItem, newItem) -> updateRowStyle(row, newItem));
 
-                    row.selectedProperty()
-                            .addListener(
-                                    (observable,
-                                     oldSelected,
-                                     selected) ->
-                                            updateRowStyle(
-                                                    row,
-                                                    row.getItem()
-                                            )
-                            );
+            row.selectedProperty().addListener((observable, oldSelected, selected) -> updateRowStyle(row, row.getItem()));
 
-                    return row;
-                }
-        );
+            return row;
+        });
     }
 
-    private void updateRowStyle(
-            TableRow<ProcessRowViewModel> row,
-            ProcessRowViewModel item
-    ) {
+    private void updateRowStyle(TableRow<ProcessRowViewModel> row, ProcessRowViewModel item) {
 
-        if (item != null
-                && item.isSuspicious()) {
+        if (item != null && item.isSuspicious()) {
 
-            row.setStyle(
-                    "-fx-background-color: rgba(220,60,60,0.16);"
-            );
+            row.setStyle("-fx-background-color: rgba(220,60,60,0.16);");
 
         } else {
 
-            row.setStyle(
-                    ""
-            );
+            row.setStyle("");
         }
     }
 
@@ -525,123 +418,69 @@ public class ProcessListController {
 
         refreshRunning = true;
 
-        CompletableFuture
-                .supplyAsync(
-                        processMonitor::scan
-                )
-                .whenComplete(
-                        (result, error) ->
+        CompletableFuture.supplyAsync(processMonitor::scan).whenComplete((result, error) ->
 
-                                Platform.runLater(
-                                        () -> {
+                Platform.runLater(() -> {
 
-                                            refreshRunning =
-                                                    false;
+                    refreshRunning = false;
 
-                                            if (error != null) {
+                    if (error != null) {
 
-                                                lblLastRefresh
-                                                        .setText(
-                                                                "Lỗi cập nhật: "
-                                                                        + rootMessage(
-                                                                        error
-                                                                )
-                                                        );
+                        lblLastRefresh.setText("Lỗi cập nhật: " + rootMessage(error));
 
-                                                return;
-                                            }
+                        return;
+                    }
 
-                                            applyScanResult(
-                                                    result
-                                            );
-                                        }
-                                )
-                );
+                    applyScanResult(result);
+                }));
     }
 
     /**
      * Đưa kết quả scan vào JavaFX UI.
      */
-    private void applyScanResult(
-            ProcessMonitorService.ScanResult result
-    ) {
+    private void applyScanResult(ProcessMonitorService.ScanResult result) {
 
         if (result == null) {
             return;
         }
 
-        allRows =
-                result.rows() == null
-                        ? List.of()
-                        : result.rows();
-
+        allRows = result.rows() == null ? List.of() : result.rows();
+        saveDangerousProcesses(allRows);
         applyFilter();
 
         /*
          * Tổng process.
          */
-        lblTotalProcesses.setText(
-                "Tổng: "
-                        + allRows.size()
-                        + " tiến trình"
-        );
+        lblTotalProcesses.setText("Tổng: " + allRows.size() + " tiến trình");
 
         /*
          * Tổng cảnh báo.
          */
-        long warnings =
-                allRows.stream()
-                        .filter(
-                                ProcessRowViewModel::isSuspicious
-                        )
-                        .count();
+        long warnings = allRows.stream().filter(ProcessRowViewModel::isSuspicious).count();
 
-        lblWarningCount.setText(
-                "Cảnh báo: "
-                        + warnings
-        );
+        lblWarningCount.setText("Cảnh báo: " + warnings);
 
         /*
          * Timestamp.
          */
-        lblLastRefresh.setText(
-                "Cập nhật lần cuối: "
-                        + LocalDateTime.now()
-                        .format(
-                                DateTimeFormatter.ofPattern(
-                                        "HH:mm:ss"
-                                )
-                        )
-        );
+        lblLastRefresh.setText("Cập nhật lần cuối: " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
 
         /*
          * Giữ lại process đang chọn nếu PID vẫn tồn tại.
          */
         if (selectedRow != null) {
 
-            int selectedPid =
-                    selectedRow.getPid();
+            int selectedPid = selectedRow.getPid();
 
-            ProcessRowViewModel same =
-                    allRows.stream()
-                            .filter(
-                                    row ->
-                                            row.getPid()
-                                                    == selectedPid
-                            )
-                            .findFirst()
-                            .orElse(null);
+            ProcessRowViewModel same = allRows.stream().filter(row -> row.getPid() == selectedPid).findFirst().orElse(null);
 
             if (same != null) {
 
-                processTable
-                        .getSelectionModel()
-                        .select(same);
+                processTable.getSelectionModel().select(same);
 
             } else {
 
-                selectedRow =
-                        null;
+                selectedRow = null;
 
                 clearDetails();
             }
@@ -656,198 +495,70 @@ public class ProcessListController {
 
     private void applyFilter() {
 
-        String query =
-                Optional
-                        .ofNullable(
-                                txtSearch.getText()
-                        )
-                        .orElse("")
-                        .trim()
-                        .toLowerCase(
-                                Locale.ROOT
-                        );
+        String query = Optional.ofNullable(txtSearch.getText()).orElse("").trim().toLowerCase(Locale.ROOT);
 
-        String filter =
-                Optional
-                        .ofNullable(
-                                cboFilter.getValue()
-                        )
-                        .orElse(
-                                "Tất cả tiến trình"
-                        );
+        String filter = Optional.ofNullable(cboFilter.getValue()).orElse("Tất cả tiến trình");
 
         /*
          * SEARCH.
          */
-        List<ProcessRowViewModel> filtered =
-                allRows.stream()
+        List<ProcessRowViewModel> filtered = allRows.stream()
 
-                        .filter(
-                                row ->
-                                        query.isBlank()
-                                                || containsIgnoreCase(
-                                                row.getName(),
-                                                query
-                                        )
-                                                || String.valueOf(
-                                                row.getPid()
-                                        ).contains(query)
-                                                || containsIgnoreCase(
-                                                row.getUser(),
-                                                query
-                                        )
-                                                || containsIgnoreCase(
-                                                row.getExePath(),
-                                                query
-                                        )
-                                                || containsIgnoreCase(
-                                                row.getPortsText(),
-                                                query
-                                        )
-                        )
+                .filter(row -> query.isBlank() || containsIgnoreCase(row.getName(), query) || String.valueOf(row.getPid()).contains(query) || containsIgnoreCase(row.getUser(), query) || containsIgnoreCase(row.getExePath(), query) || containsIgnoreCase(row.getPortsText(), query))
 
-                        /*
-                         * FILTER.
-                         */
-                        .filter(
-                                row ->
-                                        switch (filter) {
+                /*
+                 * FILTER.
+                 */.filter(row -> switch (filter) {
 
-                                            case "Chỉ tiến trình có cảnh báo" ->
-                                                    row.isSuspicious();
+                    case "Chỉ tiến trình có cảnh báo" -> row.isSuspicious();
 
-                                            case "Đang chạy (Running)" ->
-                                                    row.getState()
-                                                            .equals(
-                                                                    "Running"
-                                                            );
+                    case "Đang chạy (Running)" -> row.getState().equals("Running");
 
-                                            case "Đang ngủ (Sleeping)" ->
-                                                    row.getState()
-                                                            .equals(
-                                                                    "Sleeping"
-                                                            );
+                    case "Đang ngủ (Sleeping)" -> row.getState().equals("Sleeping");
 
-                                            case "Đã dừng (Stopped)" ->
-                                                    row.getState()
-                                                            .equals(
-                                                                    "Stopped"
-                                                            );
+                    case "Đã dừng (Stopped)" -> row.getState().equals("Stopped");
 
-                                            case "Zombie" ->
-                                                    row.getState()
-                                                            .equals(
-                                                                    "Zombie"
-                                                            );
+                    case "Zombie" -> row.getState().equals("Zombie");
 
-                                            default ->
-                                                    true;
-                                        }
-                        )
-                        .toList();
+                    default -> true;
+                }).toList();
 
         /*
          * SORT.
          */
-        String sort =
-                Optional
-                        .ofNullable(
-                                cboSort.getValue()
-                        )
-                        .orElse(
-                                "Sắp xếp: Mức rủi ro"
-                        );
+        String sort = Optional.ofNullable(cboSort.getValue()).orElse("Sắp xếp: Mức rủi ro");
 
-        Comparator<ProcessRowViewModel> comparator =
-                switch (sort) {
+        Comparator<ProcessRowViewModel> comparator = switch (sort) {
 
-                    case "Sắp xếp: CPU %" ->
+            case "Sắp xếp: CPU %" -> Comparator.comparingDouble(ProcessRowViewModel::getCpu).reversed();
 
-                            Comparator
-                                    .comparingDouble(
-                                            ProcessRowViewModel::getCpu
-                                    )
-                                    .reversed();
+            case "Sắp xếp: RAM" ->
+                    Comparator.comparingLong((ProcessRowViewModel row) -> row.getSnapshot().getResource().getMemoryKb()).reversed();
 
-                    case "Sắp xếp: RAM" ->
+            case "Sắp xếp: Tốc độ đọc" ->
+                    Comparator.comparingDouble((ProcessRowViewModel row) -> row.getSnapshot().getIo().getReadSpeedBps()).reversed();
 
-                            Comparator
-                                    .comparingLong(
-                                            (ProcessRowViewModel row) ->
-                                                    row.getSnapshot()
-                                                            .getResource()
-                                                            .getMemoryKb()
-                                    )
-                                    .reversed();
+            case "Sắp xếp: Tốc độ ghi" ->
+                    Comparator.comparingDouble((ProcessRowViewModel row) -> row.getSnapshot().getIo().getWriteSpeedBps()).reversed();
 
-                    case "Sắp xếp: Tốc độ đọc" ->
+            case "Sắp xếp: PID" -> Comparator.comparingInt(ProcessRowViewModel::getPid);
 
-                            Comparator
-                                    .comparingDouble(
-                                            (ProcessRowViewModel row) ->
-                                                    row.getSnapshot()
-                                                            .getIo()
-                                                            .getReadSpeedBps()
-                                    )
-                                    .reversed();
+            case "Sắp xếp: Tên" -> Comparator.comparing(ProcessRowViewModel::getName, String.CASE_INSENSITIVE_ORDER);
 
-                    case "Sắp xếp: Tốc độ ghi" ->
+            default ->
+                    Comparator.comparingInt(ProcessRowViewModel::getRisk).reversed().thenComparingInt(ProcessRowViewModel::getPid);
+        };
 
-                            Comparator
-                                    .comparingDouble(
-                                            (ProcessRowViewModel row) ->
-                                                    row.getSnapshot()
-                                                            .getIo()
-                                                            .getWriteSpeedBps()
-                                    )
-                                    .reversed();
-
-                    case "Sắp xếp: PID" ->
-
-                            Comparator
-                                    .comparingInt(
-                                            ProcessRowViewModel::getPid
-                                    );
-
-                    case "Sắp xếp: Tên" ->
-
-                            Comparator
-                                    .comparing(
-                                            ProcessRowViewModel::getName,
-                                            String.CASE_INSENSITIVE_ORDER
-                                    );
-
-                    default ->
-
-                            Comparator
-                                    .comparingInt(
-                                            ProcessRowViewModel::getRisk
-                                    )
-                                    .reversed()
-                                    .thenComparingInt(
-                                            ProcessRowViewModel::getPid
-                                    );
-                };
-
-        rows.setAll(
-                filtered.stream()
-                        .sorted(comparator)
-                        .toList()
-        );
+        rows.setAll(filtered.stream().sorted(comparator).toList());
     }
 
-    private static boolean containsIgnoreCase(
-            String value,
-            String query
-    ) {
+    private static boolean containsIgnoreCase(String value, String query) {
 
         if (value == null) {
             return false;
         }
 
-        return value
-                .toLowerCase(Locale.ROOT)
-                .contains(query);
+        return value.toLowerCase(Locale.ROOT).contains(query);
     }
 
     /*
@@ -856,31 +567,19 @@ public class ProcessListController {
      * =============================================================
      */
 
-    private void selectRow(
-            ProcessRowViewModel row
-    ) {
+    private void selectRow(ProcessRowViewModel row) {
 
-        selectedRow =
-                row;
+        selectedRow = row;
 
-        boolean enabled =
-                row != null;
+        boolean enabled = row != null;
 
-        btnKill.setDisable(
-                !enabled
-        );
+        btnKill.setDisable(!enabled);
 
-        btnStop.setDisable(
-                !enabled
-        );
+        btnStop.setDisable(!enabled);
 
-        btnContinue.setDisable(
-                !enabled
-        );
+        btnContinue.setDisable(!enabled);
 
-        btnRestart.setDisable(
-                !enabled
-        );
+        btnRestart.setDisable(!enabled);
 
         if (row == null) {
 
@@ -889,64 +588,37 @@ public class ProcessListController {
             return;
         }
 
-        ProcessInfo process =
-                row.getSnapshot()
-                        .getInfo();
+        ProcessInfo process = row.getSnapshot().getInfo();
 
         /*
          * PID / PPID.
          */
-        lblDetailPid.setText(
-                process.getPid()
-                        + " / "
-                        + process.getPpid()
-        );
+        lblDetailPid.setText(process.getPid() + " / " + process.getPpid());
 
         /*
          * User.
          */
-        lblDetailUser.setText(
-                process.getUserName()
-                        + " (UID "
-                        + process.getUid()
-                        + ")"
-        );
+        lblDetailUser.setText(process.getUserName() + " (UID " + process.getUid() + ")");
 
         /*
          * State.
          */
-        lblDetailState.setText(
-                process.getState()
-                        .getDisplayName()
-        );
+        lblDetailState.setText(process.getState().getDisplayName());
 
         /*
          * Start time.
          */
-        lblDetailStart.setText(
-                process.getStartTime() == null
-                        ? "-"
-                        : process.getStartTime()
-                        .toString()
-        );
+        lblDetailStart.setText(process.getStartTime() == null ? "-" : process.getStartTime().toString());
 
         /*
          * Cmdline.
          */
-        lblDetailCmdLine.setText(
-                emptyToDash(
-                        process.getCmdLine()
-                )
-        );
+        lblDetailCmdLine.setText(emptyToDash(process.getCmdLine()));
 
         /*
          * Executable.
          */
-        lblDetailExePath.setText(
-                emptyToDash(
-                        process.getExePath()
-                )
-        );
+        lblDetailExePath.setText(emptyToDash(process.getExePath()));
 
         /*
          * SHA-256.
@@ -954,108 +626,54 @@ public class ProcessListController {
          * Hash chỉ tính khi người dùng chọn process,
          * không tính toàn bộ process mỗi 3 giây.
          */
-        String sha256 =
-                hashService.computeSha256(
-                        process.getExePath()
-                );
+        String sha256 = hashService.computeSha256(process.getExePath());
 
-        lblDetailSha256.setText(
-                sha256 == null
-                        ? "Không đọc được"
-                        : sha256
-        );
+        lblDetailSha256.setText(sha256 == null ? "Không đọc được" : sha256);
 
         /*
          * Risk.
          */
-        String riskReason =
-                row.getRiskReason();
+        String riskReason = row.getRiskReason();
 
-        lblDetailRisk.setText(
-                row.getRisk()
-                        + "/100"
-                        + (
-                        riskReason == null
-                                || riskReason.isBlank()
-                                ? ""
-                                : " — "
-                                + riskReason
-                )
-        );
+        lblDetailRisk.setText(row.getRisk() + "/100" + (riskReason == null || riskReason.isBlank() ? "" : " — " + riskReason));
 
         /*
          * Network.
          */
-        networkRows.setAll(
-                row.getSnapshot()
-                        .getConnections()
-        );
+        networkRows.setAll(row.getSnapshot().getConnections());
 
         /*
          * Alerts.
          */
-        lstProcessAlerts.setItems(
-                FXCollections.observableArrayList(
-                        row.getSnapshot()
-                                .getAlerts()
-                                .stream()
-                                .map(
-                                        AlertLog::getMessage
-                                )
-                                .toList()
-                )
-        );
+        lstProcessAlerts.setItems(FXCollections.observableArrayList(row.getSnapshot().getAlerts().stream().map(AlertLog::getMessage).toList()));
     }
 
     private void clearDetails() {
 
-        lblDetailPid.setText(
-                "-"
-        );
+        lblDetailPid.setText("-");
 
-        lblDetailUser.setText(
-                "-"
-        );
+        lblDetailUser.setText("-");
 
-        lblDetailState.setText(
-                "-"
-        );
+        lblDetailState.setText("-");
 
-        lblDetailStart.setText(
-                "-"
-        );
+        lblDetailStart.setText("-");
 
-        lblDetailCmdLine.setText(
-                "-"
-        );
+        lblDetailCmdLine.setText("-");
 
-        lblDetailExePath.setText(
-                "-"
-        );
+        lblDetailExePath.setText("-");
 
-        lblDetailSha256.setText(
-                "-"
-        );
+        lblDetailSha256.setText("-");
 
-        lblDetailRisk.setText(
-                "-"
-        );
+        lblDetailRisk.setText("-");
 
         networkRows.clear();
 
-        lstProcessAlerts
-                .getItems()
-                .clear();
+        lstProcessAlerts.getItems().clear();
     }
 
-    private static String emptyToDash(
-            String value
-    ) {
+    private static String emptyToDash(String value) {
 
-        return value == null
-                || value.isBlank()
-                ? "-"
-                : value;
+        return value == null || value.isBlank() ? "-" : value;
     }
 
     /*
@@ -1065,104 +683,63 @@ public class ProcessListController {
      */
 
     @FXML
-    private void onRefresh(
-            ActionEvent event
-    ) {
+    private void onRefresh(ActionEvent event) {
 
         refreshAsync();
     }
 
     @FXML
-    private void onKill(
-            ActionEvent event
-    ) {
+    private void onKill(ActionEvent event) {
 
         if (selectedRow == null) {
             return;
         }
 
-        execute(
-                processMonitor.kill(
-                        selectedRow.getPid()
-                )
-        );
+        execute(processMonitor.kill(selectedRow.getPid()));
     }
 
     @FXML
-    private void onStop(
-            ActionEvent event
-    ) {
+    private void onStop(ActionEvent event) {
 
         if (selectedRow == null) {
             return;
         }
 
-        execute(
-                processMonitor.stop(
-                        selectedRow.getPid()
-                )
-        );
+        execute(processMonitor.stop(selectedRow.getPid()));
     }
 
     @FXML
-    private void onContinue(
-            ActionEvent event
-    ) {
+    private void onContinue(ActionEvent event) {
 
         if (selectedRow == null) {
             return;
         }
 
-        execute(
-                processMonitor.continueProcess(
-                        selectedRow.getPid()
-                )
-        );
+        execute(processMonitor.continueProcess(selectedRow.getPid()));
     }
 
     @FXML
-    private void onRestart(
-            ActionEvent event
-    ) {
+    private void onRestart(ActionEvent event) {
 
         if (selectedRow == null) {
             return;
         }
 
-        ProcessInfo process =
-                selectedRow
-                        .getSnapshot()
-                        .getInfo();
+        ProcessInfo process = selectedRow.getSnapshot().getInfo();
 
-        execute(
-                processMonitor.restart(
-                        process.getPid(),
-                        process.getExePath(),
-                        process.getCmdLine()
-                )
-        );
+        execute(processMonitor.restart(process.getPid(), process.getExePath(), process.getCmdLine()));
     }
 
-    private void execute(
-            ProcessActionResult result
-    ) {
+    private void execute(ProcessActionResult result) {
 
         if (result == null) {
 
-            showMessage(
-                    Alert.AlertType.ERROR,
-                    "Không nhận được kết quả từ ProcessControlService."
-            );
+            showMessage(Alert.AlertType.ERROR, "Không nhận được kết quả từ ProcessControlService.");
 
             return;
         }
 
-        showMessage(
-                result.isSuccess()
-                        ? Alert.AlertType.INFORMATION
-                        : Alert.AlertType.ERROR,
-                result.getMessage()
-        );
+        showMessage(result.isSuccess() ? Alert.AlertType.INFORMATION : Alert.AlertType.ERROR, result.getMessage());
 
         /*
          * Sau khi kill/stop/continue/restart,
@@ -1178,42 +755,19 @@ public class ProcessListController {
      */
 
     @FXML
-    private void onExportCsv(
-            ActionEvent event
-    ) {
+    private void onExportCsv(ActionEvent event) {
 
         try {
 
-            Path directory =
-                    Path.of(
-                            System.getProperty("user.home"),
-                            "monitor-process",
-                            "reports"
-                    );
+            Path directory = Path.of(System.getProperty("user.home"), "monitor-process", "reports");
 
-            ReportExportService.ExportedCsv exported =
-                    reportExport.exportCsv(
-                            new ArrayList<>(allRows),
-                            directory
-                    );
+            ReportExportService.ExportedCsv exported = reportExport.exportCsv(new ArrayList<>(allRows), directory);
 
-            showMessage(
-                    Alert.AlertType.INFORMATION,
-                    "Đã xuất CSV:\n"
-                            + "Process hợp lệ: "
-                            + exported.valid()
-                            + "\n"
-                            + "Process vi phạm: "
-                            + exported.violations()
-            );
+            showMessage(Alert.AlertType.INFORMATION, "Đã xuất CSV:\n" + "Process hợp lệ: " + exported.valid() + "\n" + "Process vi phạm: " + exported.violations());
 
         } catch (Exception e) {
 
-            showMessage(
-                    Alert.AlertType.ERROR,
-                    "Lỗi xuất CSV: "
-                            + rootMessage(e)
-            );
+            showMessage(Alert.AlertType.ERROR, "Lỗi xuất CSV: " + rootMessage(e));
         }
     }
 
@@ -1224,52 +778,23 @@ public class ProcessListController {
      */
 
     @FXML
-    private void onExportPdf(
-            ActionEvent event
-    ) {
+    private void onExportPdf(ActionEvent event) {
 
         try {
 
-            Path directory =
-                    Path.of(
-                            System.getProperty("user.home"),
-                            "monitor-process",
-                            "reports"
-                    );
+            Path directory = Path.of(System.getProperty("user.home"), "monitor-process", "reports");
 
-            String timestamp =
-                    LocalDateTime.now()
-                            .format(
-                                    DateTimeFormatter.ofPattern(
-                                            "yyyyMMdd_HHmmss"
-                                    )
-                            );
+            String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
 
-            Path pdf =
-                    directory.resolve(
-                            "bao_cao_tien_trinh_"
-                                    + timestamp
-                                    + ".pdf"
-                    );
+            Path pdf = directory.resolve("bao_cao_tien_trinh_" + timestamp + ".pdf");
 
-            reportExport.exportPdf(
-                    new ArrayList<>(allRows),
-                    pdf
-            );
+            reportExport.exportPdf(new ArrayList<>(allRows), pdf);
 
-            showMessage(
-                    Alert.AlertType.INFORMATION,
-                    "Đã xuất PDF:\n"
-                            + pdf
-            );
+            showMessage(Alert.AlertType.INFORMATION, "Đã xuất PDF:\n" + pdf);
 
         } catch (Exception e) {
 
-            showMessage(
-                    Alert.AlertType.ERROR,
-                    "Lỗi xuất PDF: "
-                            + rootMessage(e)
-            );
+            showMessage(Alert.AlertType.ERROR, "Lỗi xuất PDF: " + rootMessage(e));
         }
     }
 
@@ -1279,45 +804,26 @@ public class ProcessListController {
      * =============================================================
      */
 
-    private void showMessage(
-            Alert.AlertType type,
-            String message
-    ) {
+    private void showMessage(Alert.AlertType type, String message) {
 
-        Alert alert =
-                new Alert(
-                        type,
-                        message,
-                        ButtonType.OK
-                );
+        Alert alert = new Alert(type, message, ButtonType.OK);
 
-        alert.setHeaderText(
-                null
-        );
+        alert.setHeaderText(null);
 
-        alert.getDialogPane()
-                .setMinHeight(
-                        Region.USE_PREF_SIZE
-                );
+        alert.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
 
         alert.show();
     }
 
-    private static String rootMessage(
-            Throwable error
-    ) {
+    private static String rootMessage(Throwable error) {
 
-        Throwable current =
-                error;
+        Throwable current = error;
 
         while (current.getCause() != null) {
-            current =
-                    current.getCause();
+            current = current.getCause();
         }
 
-        return current.getMessage() == null
-                ? current.toString()
-                : current.getMessage();
+        return current.getMessage() == null ? current.toString() : current.getMessage();
     }
 
     private void scheduleRefresh() {
@@ -1340,6 +846,26 @@ public class ProcessListController {
         if (scheduler != null) {
 
             scheduler.shutdownNow();
+        }
+    }
+
+    private void saveDangerousProcesses(List<ProcessRowViewModel> rows) {
+
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+
+        for (ProcessRowViewModel row : rows) {
+
+            if (!row.isSuspicious()) {
+                continue;
+            }
+
+            if (row.getSnapshot() == null || row.getSnapshot().getAlerts() == null) {
+                continue;
+            }
+
+            row.getSnapshot().getAlerts().forEach(alertHistoryService::save);
         }
     }
 }
