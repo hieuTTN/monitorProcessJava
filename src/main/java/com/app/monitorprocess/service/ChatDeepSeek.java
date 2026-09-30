@@ -22,6 +22,7 @@ public class ChatDeepSeek {
 
     private static final String DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
     private static final String MODEL = "deepseek-chat";
+    private static final String apiKey = "sk-c8a53c7408af4436805e29ea8cf0af26";
 
     private static final String SYSTEM_PROMPT = """
     Bạn là một chuyên gia Chẩn đoán An toàn thông tin và Quản trị Hệ thống (System & Security Administrator). 
@@ -56,7 +57,7 @@ public class ChatDeepSeek {
     }
 
 
-    private String callDeepSeek(String apiKey, String text) {
+    private String callDeepSeek(String text) {
         String userPrompt = "Dưới đây là dữ liệu cần phân tích:\n\n" + text;
 
         try {
