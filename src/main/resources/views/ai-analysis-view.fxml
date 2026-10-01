@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!--
+  Màn hình "Phân tích AI" - gọi ChatDeepSeek để chẩn đoán tiến trình bất thường.
+  Responsive: toàn bộ nội dung nằm trong ScrollPane fitToWidth (cuộn dọc khi cửa sổ thấp),
+  2 nhóm lựa chọn (nguồn dữ liệu + tuỳ chọn con) dùng FlowPane/GridPane percentWidth để tự co giãn,
+  khối kết quả dùng TextArea VBox.vgrow=ALWAYS để chiếm hết phần còn lại của màn hình.
+
+  Controller (sẽ viết ở bước sau) cần:
+   - ToggleGroup optionGroup quyết định hiển thị paneAlertLogOptions hay paneRealtimeOptions
+     (ẩn/hiện qua visible+managed, không xoá khỏi scene).
+   - ToggleGroup alertSourceGroup quyết định bật/tắt (disable) khối lọc lịch sử SQLite
+     (spnHistoryLimit, dpHistoryFrom, dpHistoryTo) - chỉ áp dụng khi rdoAlertSourceHistory được chọn.
+   - onAnalyze gọi ChatDeepSeek tương ứng trên 1 Task/Thread riêng (gọi mạng, KHÔNG được chạy
+     trên JavaFX Application Thread), cập nhật prgAnalyzing/lblStatus, rồi đổ kết quả vào taResult.
+-->
+<ScrollPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.app.monitorprocess.controllers.AiAnalysisController"
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="transparent-scroll">
+    <VBox spacing="16">
+        <padding>
+            <Insets top="20" right="20" bottom="20" left="20"/>
+        </padding>
+
+        <VBox spacing="4">
+            <Label styleClass="page-title" text="Phân tích AI (DeepSeek)"/>
+            <Label styleClass="muted" wrapText="true"
+                   text="Dùng mô hình ngôn ngữ lớn (LLM) để chẩn đoán các tiến trình bất thường dựa trên cảnh báo đã ghi nhận, hoặc phân tích toàn bộ tiến trình đang chạy theo thời gian thực."/>
+            <Label styleClass="hint" wrapText="true"
+                   text="Lưu ý: dữ liệu tiến trình (tên, đường dẫn, câu lệnh, cảnh báo...) sẽ được gửi qua Internet tới máy chủ DeepSeek để phân tích."/>
+        </VBox>
+
+        <!-- ===== Chọn nguồn dữ liệu phân tích ===== -->
+        <VBox styleClass="card" spacing="12">
+            <Label styleClass="section-title" text="1. Chọn nguồn dữ liệu"/>
+
+            <fx:define>
+                <ToggleGroup fx:id="optionGroup"/>
+                <ToggleGroup fx:id="alertSourceGroup"/>
+            </fx:define>
+
+            <RadioButton fx:id="rdoOptionAlertLog" text="Phân tích từ cảnh báo đã ghi nhận (AlertLog)"
+                         toggleGroup="$optionGroup" selected="true" onAction="#onOptionChanged"/>
+            <Label styleClass="hint" wrapText="true"
+                   text="Chỉ gửi các cảnh báo đã bị hệ thống tự động đánh dấu - nhẹ, nhanh, phù hợp kiểm tra nhanh."/>
+
+            <!-- Tuỳ chọn con khi chọn "Phân tích từ cảnh báo" -->
+            <VBox fx:id="paneAlertLogOptions" spacing="10">
+                <padding>
+                    <Insets top="4" right="0" bottom="4" left="28"/>
+                </padding>
+
+                <RadioButton fx:id="rdoAlertSourceCurrent" text="Cảnh báo mới nhất trong phiên làm việc hiện tại"
+                             toggleGroup="$alertSourceGroup" selected="true" onAction="#onAlertSourceChanged"/>
+                <RadioButton fx:id="rdoAlertSourceHistory" text="Lịch sử đã lưu trong SQLite"
+                             toggleGroup="$alertSourceGroup" onAction="#onAlertSourceChanged"/>
+
+                <GridPane fx:id="paneHistoryFilter" hgap="12" vgap="8" disable="true">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="34" hgrow="ALWAYS"/>
+                        <ColumnConstraints percentWidth="33" hgrow="ALWAYS"/>
+                        <ColumnConstraints percentWidth="33" hgrow="ALWAYS"/>
+                    </columnConstraints>
+                    <VBox GridPane.columnIndex="0" spacing="4">
+                        <Label styleClass="field-label" text="Số bản ghi gần nhất"/>
+                        <Spinner fx:id="spnHistoryLimit" editable="true" maxWidth="Infinity"/>
+                    </VBox>
+                    <VBox GridPane.columnIndex="1" spacing="4">
+                        <Label styleClass="field-label" text="Từ ngày (tuỳ chọn)"/>
+                        <DatePicker fx:id="dpHistoryFrom" maxWidth="Infinity"/>
+                    </VBox>
+                    <VBox GridPane.columnIndex="2" spacing="4">
+                        <Label styleClass="field-label" text="Đến ngày (tuỳ chọn)"/>
+                        <DatePicker fx:id="dpHistoryTo" maxWidth="Infinity"/>
+                    </VBox>
+                </GridPane>
+            </VBox>
+
+            <RadioButton fx:id="rdoOptionRealtime" text="Phân tích toàn bộ tiến trình đang chạy (Realtime)"
+                         toggleGroup="$optionGroup" onAction="#onOptionChanged"/>
+            <Label styleClass="hint" wrapText="true"
+                   text="Gửi đầy đủ danh sách tiến trình hiện tại (CPU, RAM, I/O, cổng mạng, điểm rủi ro...) - nhiều dữ liệu hơn, có thể phát hiện thêm bất thường mà hệ thống chưa tự gắn cờ, nhưng tốn nhiều token/thời gian hơn."/>
+
+            <!-- Tuỳ chọn con khi chọn "Phân tích realtime" -->
+            <VBox fx:id="paneRealtimeOptions" spacing="8" visible="false" managed="false">
+                <padding>
+                    <Insets top="4" right="0" bottom="0" left="28"/>
+                </padding>
+                <Label fx:id="lblRealtimeSummary" styleClass="hint"
+                       text="Sẽ lấy danh sách tiến trình hiện tại từ màn hình Quản lý tiến trình tại thời điểm bấm Phân tích."/>
+            </VBox>
+        </VBox>
+
+        <!-- ===== Cấu hình API Key ===== -->
+        <VBox styleClass="card" spacing="10">
+            <Label styleClass="section-title" text="2. DeepSeek API Key"/>
+            <FlowPane hgap="12" vgap="8" alignment="CENTER_LEFT">
+                <PasswordField fx:id="pwdApiKey" promptText="Dán API key DeepSeek vào đây" prefWidth="360"/>
+                <CheckBox fx:id="chkRememberApiKey" text="Ghi nhớ cho lần sau (lưu vào cấu hình)"/>
+            </FlowPane>
+            <Label styleClass="hint" wrapText="true"
+                   text="Khuyến nghị: về lâu dài nên lưu API key tại màn hình Cấu hình thay vì nhập lại mỗi lần."/>
+        </VBox>
+
+        <!-- ===== Hành động ===== -->
+        <FlowPane styleClass="toolbar" hgap="10" vgap="10" alignment="CENTER_LEFT">
+            <Button fx:id="btnAnalyze" text="Bắt đầu phân tích" styleClass="btn-primary" onAction="#onAnalyze"/>
+            <Button fx:id="btnCancel" text="Hủy" styleClass="btn-secondary" disable="true" onAction="#onCancel"/>
+            <ProgressIndicator fx:id="prgAnalyzing" visible="false" managed="false" prefWidth="24" prefHeight="24"/>
+            <Label fx:id="lblStatus" styleClass="hint" text=""/>
+        </FlowPane>
+
+        <!-- ===== Kết quả phân tích ===== -->
+        <VBox styleClass="card" spacing="10" VBox.vgrow="ALWAYS">
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label styleClass="section-title" text="Kết quả phân tích"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblLastAnalyzedAt" styleClass="hint" text="Chưa phân tích lần nào"/>
+            </HBox>
+
+            <TextArea fx:id="taResult" editable="false" wrapText="true" minHeight="320"
+                      promptText="Kết quả phân tích từ AI sẽ hiển thị ở đây..."/>
+
+            <FlowPane hgap="8" vgap="8">
+                <Button fx:id="btnCopyResult" text="Sao chép" styleClass="btn-secondary" disable="true"
+                        onAction="#onCopyResult"/>
+                <Button fx:id="btnSaveResult" text="Lưu ra file..." styleClass="btn-secondary" disable="true"
+                        onAction="#onSaveResult"/>
+                <Button fx:id="btnClearResult" text="Xóa kết quả" styleClass="btn-danger" disable="true"
+                        onAction="#onClearResult"/>
+            </FlowPane>
+        </VBox>
+    </VBox>
+</ScrollPane>

@@ -38,6 +38,8 @@
                           toggleGroup="$navGroup" styleClass="nav-button" maxWidth="Infinity"/>
             <ToggleButton fx:id="navAlerts" text="Lịch sử cảnh báo" userData="ALERTS"
                           toggleGroup="$navGroup" styleClass="nav-button" maxWidth="Infinity"/>
+            <ToggleButton fx:id="navAI" text="Phân tích AI" userData="AI"
+                          toggleGroup="$navGroup" styleClass="nav-button" maxWidth="Infinity"/>
 
             <Label styleClass="nav-section" text="BẢO VỆ"/>
             <ToggleButton fx:id="navWhitelist" text="Whitelist" userData="WHITELIST"

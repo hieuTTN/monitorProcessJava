@@ -45,6 +45,9 @@ public class MainController {
     private ToggleButton navSettings;
 
     @FXML
+    private ToggleButton navAI;
+
+    @FXML
     private Button btnToggleSidebar;
 
     @FXML
@@ -123,6 +126,7 @@ public class MainController {
             case "HASH_INTEGRITY" -> "/views/hash-integrity-view.fxml";
             case "STARTUP_APPS" -> "/views/startup-apps-view.fxml";
             case "SETTINGS" -> "/views/settings-view.fxml";
+            case "AI" -> "/views/ai-analysis-view.fxml";
             default -> throw new IllegalArgumentException("Unknown view key: " + viewKey);
         };
     }
