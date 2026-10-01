@@ -25,13 +25,12 @@
   2 nhóm lựa chọn (nguồn dữ liệu + tuỳ chọn con) dùng FlowPane/GridPane percentWidth để tự co giãn,
   khối kết quả dùng TextArea VBox.vgrow=ALWAYS để chiếm hết phần còn lại của màn hình.
 
-  Controller (sẽ viết ở bước sau) cần:
-   - ToggleGroup optionGroup quyết định hiển thị paneAlertLogOptions hay paneRealtimeOptions
-     (ẩn/hiện qua visible+managed, không xoá khỏi scene).
-   - ToggleGroup alertSourceGroup quyết định bật/tắt (disable) khối lọc lịch sử SQLite
-     (spnHistoryLimit, dpHistoryFrom, dpHistoryTo) - chỉ áp dụng khi rdoAlertSourceHistory được chọn.
-   - onAnalyze gọi ChatDeepSeek tương ứng trên 1 Task/Thread riêng (gọi mạng, KHÔNG được chạy
-     trên JavaFX Application Thread), cập nhật prgAnalyzing/lblStatus, rồi đổ kết quả vào taResult.
+  Controller:
+   - ToggleGroup optionGroup điều khiển nhóm phân tích AlertLog hoặc Realtime.
+   - ToggleGroup alertSourceGroup bật/tắt bộ lọc lịch sử SQLite.
+   - onAnalyze chạy ChatDeepSeek trên background Task/Thread, không chặn JavaFX UI.
+   - API key có thể nhập trực tiếp, đọc từ cấu hình đã ghi nhớ, hoặc dùng biến môi trường
+     DEEPSEEK_API_KEY.
 -->
 <ScrollPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.app.monitorprocess.controllers.AiAnalysisController"
@@ -118,7 +117,7 @@
                 <CheckBox fx:id="chkRememberApiKey" text="Ghi nhớ cho lần sau (lưu vào cấu hình)"/>
             </FlowPane>
             <Label styleClass="hint" wrapText="true"
-                   text="Khuyến nghị: về lâu dài nên lưu API key tại màn hình Cấu hình thay vì nhập lại mỗi lần."/>
+                   text="API key được lưu riêng trong cấu hình ứng dụng khi chọn Ghi nhớ; có thể dùng biến môi trường DEEPSEEK_API_KEY để không lưu key trên máy."/>
         </VBox>
 
         <!-- ===== Hành động ===== -->

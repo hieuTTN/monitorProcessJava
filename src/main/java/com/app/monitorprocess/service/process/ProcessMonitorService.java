@@ -54,6 +54,14 @@ import java.util.stream.Collectors;
  */
 public final class ProcessMonitorService {
 
+    private static final ProcessMonitorService SHARED_INSTANCE = new ProcessMonitorService();
+
+    private volatile ScanResult lastScanResult;
+
+    public static ProcessMonitorService getSharedInstance() {
+        return SHARED_INSTANCE;
+    }
+
     private final ProcessEnumeratorService enumerator;
     private final ResourceMonitorService resourceMonitor;
     private final IoMonitorService ioMonitor;
@@ -109,10 +117,28 @@ public final class ProcessMonitorService {
 
     /**
      * Quét toàn bộ tiến trình và xây dựng dữ liệu cho Process List.
+     * Đường scan này giữ nguyên các hành vi monitor: cập nhật baseline,
+     * gửi notification và xử lý process mới theo whitelist.
      *
      * @return kết quả scan
      */
     public synchronized ScanResult scan() {
+        return scanInternal(true, true, true);
+    }
+
+    /**
+     * Scan dữ liệu phục vụ AI. Không cập nhật baseline, không gửi notification
+     * và không tự động xử lý process mới.
+     */
+    public synchronized ScanResult scanForAnalysis() {
+        return scanInternal(false, false, false);
+    }
+
+    private ScanResult scanInternal(
+            boolean notifyAlerts,
+            boolean enforceNewProcessPolicy,
+            boolean updateBaseline
+    ) {
 
         /*
          * =========================================================
@@ -146,14 +172,14 @@ public final class ProcessMonitorService {
 
         Set<Integer> newPids = new HashSet<>();
 
-        if (!firstScan) {
+        if (updateBaseline) {
+            if (!firstScan) {
+                newPids.addAll(currentPids);
+                newPids.removeAll(previousPids);
+            }
 
-            newPids.addAll(currentPids);
-
-            newPids.removeAll(previousPids);
+            previousPids = new HashSet<>(currentPids);
         }
-
-        previousPids = new HashSet<>(currentPids);
 
         /*
          * =========================================================
@@ -185,7 +211,7 @@ public final class ProcessMonitorService {
 
             boolean isNew = newPids.contains(process.getPid());
 
-            ProcessSnapshot snapshot = buildSnapshot(process, networkByPid.getOrDefault(process.getPid(), List.of()), isNew);
+            ProcessSnapshot snapshot = buildSnapshot(process, networkByPid.getOrDefault(process.getPid(), List.of()), isNew, enforceNewProcessPolicy);
 
             /*
              * Risk score.
@@ -232,7 +258,9 @@ public final class ProcessMonitorService {
              * Chỉ gửi những alert mới.
              * ProcessNotificationService tự chống gửi lặp.
              */
-            notificationService.notifyAlerts(snapshot.getAlerts());
+            if (notifyAlerts) {
+                notificationService.notifyAlerts(snapshot.getAlerts());
+            }
 
             /*
              * Chuyển sang ViewModel.
@@ -256,13 +284,15 @@ public final class ProcessMonitorService {
 
         notificationService.forgetDeadProcesses(currentPids);
 
-        return new ScanResult(rows, currentPids, newPids, firstScan);
+        ScanResult result = new ScanResult(rows, currentPids, newPids, firstScan);
+        lastScanResult = result;
+        return result;
     }
 
     /**
      * Xây dựng ProcessSnapshot.
      */
-    private ProcessSnapshot buildSnapshot(ProcessInfo process, List<NetworkConnection> connections, boolean isNewProcess) {
+    private ProcessSnapshot buildSnapshot(ProcessInfo process, List<NetworkConnection> connections, boolean isNewProcess, boolean enforceNewProcessPolicy) {
 
         ProcessSnapshot snapshot = new ProcessSnapshot();
 
@@ -377,7 +407,7 @@ public final class ProcessMonitorService {
 
         if (whitelistAlert != null) {
 
-            if (isNewProcess) {
+            if (isNewProcess && enforceNewProcessPolicy) {
 
                 whitelistAlert.setMessage(whitelistAlert.getMessage() + " [MỚI - đã tự động chặn]");
 
@@ -428,11 +458,17 @@ public final class ProcessMonitorService {
 
             } else {
 
-                /*
-                 * Process đã tồn tại trước khi
-                 * bật/bắt đầu giám sát.
-                 */
-                whitelistAlert.setMessage(whitelistAlert.getMessage() + " [Đã chạy từ trước khi " + "bật giám sát - không tự động xử lý]");
+                if (!enforceNewProcessPolicy) {
+                    whitelistAlert.setMessage(
+                            whitelistAlert.getMessage() + " [AI: chỉ phân tích - không tự động xử lý]"
+                    );
+                } else {
+                    /*
+                     * Process đã tồn tại trước khi
+                     * bật/bắt đầu giám sát.
+                     */
+                    whitelistAlert.setMessage(whitelistAlert.getMessage() + " [Đã chạy từ trước khi " + "bật giám sát - không tự động xử lý]");
+                }
 
                 alerts.add(whitelistAlert);
             }
@@ -485,6 +521,13 @@ public final class ProcessMonitorService {
 
     public ProcessActionResult restart(int pid, String exePath, String cmdLine) {
         return processControl.restart(pid, exePath, cmdLine);
+    }
+
+    /**
+     * Kết quả scan gần nhất, dùng để chia sẻ dữ liệu giữa các màn hình.
+     */
+    public ScanResult getLastScanResult() {
+        return lastScanResult;
     }
 
     /**
