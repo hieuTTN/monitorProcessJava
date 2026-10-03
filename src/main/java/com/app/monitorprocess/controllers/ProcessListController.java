@@ -210,7 +210,7 @@ public class ProcessListController {
      * trực tiếp cho UI.
      */
 
-    private final ProcessMonitorService processMonitor = new ProcessMonitorService();
+    private final ProcessMonitorService processMonitor = ProcessMonitorService.getSharedInstance();
 
     private final HashService hashService = new HashService();
 

@@ -1,238 +1,369 @@
 package com.app.monitorprocess.controllers;
 
 import com.app.monitorprocess.models.ExecGuardSuggestion;
+import com.app.monitorprocess.models.WhitelistApp;
 import com.app.monitorprocess.models.WhitelistEntry;
 import com.app.monitorprocess.service.ExecGuardService;
 import com.app.monitorprocess.service.ExecGuardSuggestionService;
 import com.app.monitorprocess.service.HashService;
 import com.app.monitorprocess.service.WhitelistService;
-import javafx.event.ActionEvent;
-import javafx.fxml.FXML;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
-import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ButtonBar;
 import javafx.stage.Window;
 
-import java.io.File;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class WhitelistController {
 
-    @FXML
-    private Button btnAdd;
+    @FXML private Button btnDeleteApp;
+    @FXML private Button btnIgnoreSuggestion;
+    @FXML private Button btnClearSuggestions;
+    @FXML private Button btnReloadSuggestions;
+    @FXML private Button btnMergeSuggestions;
 
-    @FXML
-    private Button btnAddSuggestion;
+    @FXML private CheckBox chkGuardEnabled;
+    @FXML private CheckBox chkLogOnlyMode;
+    @FXML private CheckBox chkSelectAllSuggestions;
 
-    @FXML
-    private Button btnBrowse;
+    @FXML private TableColumn<WhitelistApp, String> colWlAppName;
+    @FXML private TableColumn<WhitelistApp, Boolean> colWlAccepted;
+    @FXML private TableColumn<WhitelistApp, Number> colWlEntryCount;
+    @FXML private TableColumn<WhitelistEntry, String> colEntryName;
+    @FXML private TableColumn<WhitelistEntry, String> colEntrySha256;
 
-    @FXML
-    private Button btnClearForm;
+    @FXML private TableColumn<ExecGuardSuggestion, Boolean> colSgSelect;
+    @FXML private TableColumn<ExecGuardSuggestion, String> colSgName;
+    @FXML private TableColumn<ExecGuardSuggestion, Number> colSgCount;
+    @FXML private TableColumn<ExecGuardSuggestion, String> colSgLastSeen;
+    @FXML private TableColumn<ExecGuardSuggestion, String> colSgExePath;
 
-    @FXML
-    private Button btnClearSuggestions;
+    @FXML private Label lblGuardStatus;
+    @FXML private Label lblSuggestionCount;
+    @FXML private Label lblWhitelistCount;
+    @FXML private Label lblSelectedSuggestionCount;
 
-    @FXML
-    private Button btnDelete;
-
-    @FXML
-    private Button btnIgnoreSuggestion;
-
-    @FXML
-    private Button btnUpdate;
-
-    @FXML
-    private CheckBox chkGuardEnabled;
-
-    @FXML
-    private CheckBox chkLogOnlyMode;
-
-    @FXML
-    private TableColumn<ExecGuardSuggestion, Number> colSgCount;
-
-    @FXML
-    private TableColumn<ExecGuardSuggestion, String> colSgExePath;
-
-    @FXML
-    private TableColumn<ExecGuardSuggestion, String> colSgLastSeen;
-
-    @FXML
-    private TableColumn<ExecGuardSuggestion, String> colSgName;
-
-    @FXML
-    private TableColumn<WhitelistEntry, String> colWlName;
-
-    @FXML
-    private TableColumn<WhitelistEntry, String> colWlSha256;
-
-    @FXML
-    private Label lblGuardStatus;
-
-    @FXML
-    private Label lblSuggestionCount;
-
-    @FXML
-    private Label lblWhitelistCount;
-
-    @FXML
-    private TableView<ExecGuardSuggestion> suggestionTable;
-
-    @FXML
-    private TextField txtProcessName;
-
-    @FXML
-    private TextField txtSha256;
-
-    @FXML
-    private TextField txtSuggestionSearch;
-
-    @FXML
-    private TextField txtWhitelistSearch;
-
-    @FXML
-    private Button btnReloadSuggestions;
-
-    @FXML
-    private TableView<WhitelistEntry> whitelistTable;
+    @FXML private TableView<WhitelistApp> whitelistTable;
+    @FXML private TableView<WhitelistEntry> entryTable;
+    @FXML private TableView<ExecGuardSuggestion> suggestionTable;
+    @FXML private TextField txtSuggestionSearch;
+    @FXML private TextField txtWhitelistSearch;
 
     private final WhitelistService whitelistService = new WhitelistService();
     private final ExecGuardSuggestionService suggestionService = new ExecGuardSuggestionService();
     private final ExecGuardService execGuardService =
             new ExecGuardService(whitelistService, suggestionService);
     private final HashService hashService = new HashService();
-    private final ObservableList<WhitelistEntry> whitelistItems = FXCollections.observableArrayList();
+
+    private final ObservableList<WhitelistApp> whitelistItems = FXCollections.observableArrayList();
+    private final ObservableList<WhitelistEntry> entryItems = FXCollections.observableArrayList();
     private final ObservableList<ExecGuardSuggestion> suggestionItems = FXCollections.observableArrayList();
-    private FilteredList<WhitelistEntry> filteredWhitelist;
+
+    private FilteredList<WhitelistApp> filteredWhitelist;
     private FilteredList<ExecGuardSuggestion> filteredSuggestions;
+
+    /** Chỉ lưu path để checkbox selection không phụ thuộc object identity. */
+    private final Set<String> selectedSuggestionPaths = new HashSet<>();
+    private boolean updatingSelectAllState;
+
     private static final DateTimeFormatter SUGGESTION_TIME =
             DateTimeFormatter.ofPattern("dd/MM HH:mm:ss");
 
     @FXML
     void initialize() {
-        colWlName.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getProcessName()));
-        colWlSha256.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getExpectedSha256()));
-        colSgName.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getProcessName()));
-        colSgCount.setCellValueFactory(data -> new javafx.beans.property.SimpleIntegerProperty(
-                data.getValue().getSeenCount()));
-        colSgLastSeen.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                formatTime(data.getValue().getLastSeenAt())));
-        colSgExePath.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getExePath()));
-
-        filteredWhitelist = new FilteredList<>(whitelistItems, item -> true);
-        filteredSuggestions = new FilteredList<>(suggestionItems, item -> true);
-        whitelistTable.setItems(filteredWhitelist);
-        suggestionTable.setItems(filteredSuggestions);
-
-        txtWhitelistSearch.textProperty().addListener((obs, oldValue, newValue) ->
-                filteredWhitelist.setPredicate(item -> contains(item.getProcessName(), newValue)
-                        || contains(item.getExpectedSha256(), newValue)));
-        txtSuggestionSearch.textProperty().addListener((obs, oldValue, newValue) ->
-                filteredSuggestions.setPredicate(item -> contains(item.getProcessName(), newValue)
-                        || contains(item.getExePath(), newValue)));
-        whitelistTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, selected) ->
-                selectWhitelist(selected));
-        suggestionTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, selected) ->
-                updateSuggestionButtons());
+        setupWhitelistTable();
+        setupEntryTable();
+        setupSuggestionTable();
+        setupFilters();
+        setupSelectionListeners();
 
         loadData();
         updateSuggestionButtons();
         updateGuardStatus();
     }
 
-    @FXML
-    void onAdd(ActionEvent event) {
-        runSafely(() -> {
-            whitelistService.add(txtProcessName.getText(), txtSha256.getText());
-            reloadWhitelist();
-            clearForm();
+    private void setupWhitelistTable() {
+        colWlAppName.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getAppName()));
+        colWlAccepted.setCellValueFactory(data ->
+                new SimpleBooleanProperty(Boolean.TRUE.equals(data.getValue().getIsAccept())));
+        colWlEntryCount.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getWhitelistEntries() == null
+                        ? 0 : data.getValue().getWhitelistEntries().size()));
+
+        colWlAccepted.setCellFactory(column -> new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+
+            {
+                checkBox.setOnAction(event -> {
+                    WhitelistApp app = getTableView().getItems().get(getIndex());
+                    runSafely(() -> {
+                        whitelistService.setAppAccepted(app, checkBox.isSelected());
+                        reloadWhitelist();
+                    }, () -> checkBox.setSelected(Boolean.TRUE.equals(app.getIsAccept())));
+                });
+            }
+
+            @Override
+            protected void updateItem(Boolean accepted, boolean empty) {
+                super.updateItem(accepted, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    checkBox.setSelected(Boolean.TRUE.equals(accepted));
+                    setGraphic(checkBox);
+                }
+            }
         });
+
+        whitelistTable.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, selected) -> {
+            entryItems.clear();
+            if (selected != null && selected.getWhitelistEntries() != null) {
+                entryItems.addAll(selected.getWhitelistEntries());
+            }
+            updateWhitelistButtons();
+        });
+    }
+
+    private void setupEntryTable() {
+        colEntryName.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getProcessName()));
+        colEntrySha256.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getExpectedSha256()));
+        entryTable.setItems(entryItems);
+    }
+
+    private void setupSuggestionTable() {
+        colSgSelect.setCellValueFactory(data ->
+                new SimpleBooleanProperty(isSuggestionSelected(data.getValue())));
+        colSgSelect.setCellFactory(column -> new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+
+            {
+                checkBox.setOnAction(event -> {
+                    ExecGuardSuggestion suggestion = getTableView().getItems().get(getIndex());
+                    setSuggestionSelected(suggestion, checkBox.isSelected());
+                });
+            }
+
+            @Override
+            protected void updateItem(Boolean selected, boolean empty) {
+                super.updateItem(selected, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    checkBox.setSelected(Boolean.TRUE.equals(selected));
+                    setGraphic(checkBox);
+                }
+            }
+        });
+
+        chkSelectAllSuggestions.selectedProperty().addListener((obs, oldValue, selected) -> {
+            if (updatingSelectAllState) {
+                return;
+            }
+            if (Boolean.TRUE.equals(selected)) {
+                filteredSuggestions.forEach(item -> selectedSuggestionPaths.add(keyOf(item)));
+            } else {
+                filteredSuggestions.forEach(item -> selectedSuggestionPaths.remove(keyOf(item)));
+            }
+            suggestionTable.refresh();
+            updateSuggestionButtons();
+        });
+        colSgSelect.setGraphic(chkSelectAllSuggestions);
+        colSgSelect.setText("");
+
+        colSgName.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getProcessName()));
+        colSgCount.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getSeenCount()));
+        colSgLastSeen.setCellValueFactory(data ->
+                new SimpleStringProperty(formatTime(data.getValue().getLastSeenAt())));
+        colSgExePath.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getExePath()));
+
+        suggestionTable.setItems(FXCollections.observableArrayList());
+        suggestionTable.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldValue, selected) -> updateSuggestionButtons());
+
+        // Click vào một hàng không làm mất checkbox-selection.
+        suggestionTable.setOnMouseClicked(event -> updateSuggestionButtons());
+    }
+
+    private void setupFilters() {
+        filteredWhitelist = new FilteredList<>(whitelistItems, item -> true);
+        filteredSuggestions = new FilteredList<>(suggestionItems, item -> true);
+        whitelistTable.setItems(filteredWhitelist);
+        suggestionTable.setItems(filteredSuggestions);
+
+        txtWhitelistSearch.textProperty().addListener((obs, oldValue, newValue) -> {
+            String query = newValue == null ? "" : newValue.trim();
+            filteredWhitelist.setPredicate(item -> contains(item.getAppName(), query)
+                    || (item.getWhitelistEntries() != null && item.getWhitelistEntries().stream()
+                    .anyMatch(entry -> contains(entry.getProcessName(), query))));
+        });
+
+        txtSuggestionSearch.textProperty().addListener((obs, oldValue, newValue) -> {
+            String query = newValue == null ? "" : newValue.trim();
+            filteredSuggestions.setPredicate(item -> contains(item.getProcessName(), query)
+                    || contains(item.getExePath(), query));
+            updateSelectAllState();
+            suggestionTable.refresh();
+        });
+
+        filteredSuggestions.addListener((ListChangeListener<ExecGuardSuggestion>) change -> {
+            updateSelectAllState();
+            updateSuggestionButtons();
+        });
+    }
+
+    private void setupSelectionListeners() {
+        entryTable.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.SINGLE);
     }
 
     @FXML
     void onReloadSuggestions(ActionEvent event) {
         runSafely(() -> {
-            suggestionService.reload();   // Nạp lại từ execguard_suggestions.json trên đĩa
-            reloadSuggestions();          // Đổ dữ liệu mới vào ObservableList cho UI
-        });
-    }
-
-    @FXML
-    void onAddSuggestion(ActionEvent event) {
-        ExecGuardSuggestion selected = suggestionTable.getSelectionModel().getSelectedItem();
-        runSafely(() -> {
-            if (selected == null) {
-                throw new IllegalArgumentException("Chưa chọn ứng viên.");
-            }
-            String hash = hashService.computeSha256(selected.getExePath());
-            whitelistService.add(selected.getProcessName(), hash == null ? "" : hash);
-            suggestionService.remove(selected);
-            reloadWhitelist();
+            suggestionService.reload();
+            selectedSuggestionPaths.clear();
             reloadSuggestions();
         });
     }
 
     @FXML
-    void onBrowse(ActionEvent event) {
-        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
-        chooser.setTitle("Chọn file thực thi để đưa vào whitelist");
-        File selected = chooser.showOpenDialog(windowOf(txtSha256));
-        if (selected != null) {
-            txtProcessName.setText(selected.getName());
-            String hash = hashService.computeSha256(selected.getAbsolutePath());
-            txtSha256.setText(hash == null ? "" : hash);
-            if (hash == null) {
-                showError("Không đọc được file", "Không thể tính SHA-256 của file đã chọn.");
-            }
+    void onMergeSuggestions(ActionEvent event) {
+        List<ExecGuardSuggestion> selected = getSelectedSuggestions();
+        if (selected.isEmpty()) {
+            showError("Chưa chọn ứng viên", "Hãy chọn ít nhất một ứng viên để gộp thành phần mềm.");
+            return;
         }
+
+        String appName = showMergeAppDialog(selected.size());
+        if (appName == null) {
+            return;
+        }
+
+        runSafely(() -> {
+            Map<String, WhitelistEntry> uniqueEntries = new LinkedHashMap<>();
+
+            for (ExecGuardSuggestion suggestion : selected) {
+                String processName = WhitelistService.basename(suggestion.getProcessName());
+                if (processName.isBlank()) {
+                    processName = WhitelistService.basename(suggestion.getExePath());
+                }
+                if (processName.isBlank()) {
+                    continue;
+                }
+
+                String hash = hashService.computeSha256(suggestion.getExePath());
+                if (hash == null) {
+                    hash = "";
+                }
+
+                String key = processName.toLowerCase(Locale.ROOT) + "|" + hash.toLowerCase(Locale.ROOT);
+                WhitelistEntry entry = new WhitelistEntry();
+                entry.setProcessName(processName);
+                entry.setExpectedSha256(hash);
+                uniqueEntries.putIfAbsent(key, entry);
+            }
+
+            if (uniqueEntries.isEmpty()) {
+                throw new IllegalArgumentException("Không có ứng viên hợp lệ để đưa vào phần mềm.");
+            }
+
+            whitelistService.addMergedApp(appName, new ArrayList<>(uniqueEntries.values()));
+
+            for (ExecGuardSuggestion suggestion : selected) {
+                suggestionService.remove(suggestion);
+            }
+
+            selectedSuggestionPaths.clear();
+            reloadWhitelist();
+            reloadSuggestions();
+            whitelistTable.getSelectionModel().selectFirst();
+        });
     }
 
     @FXML
-    void onClearForm(ActionEvent event) {
-        clearForm();
+    void onIgnoreSuggestion(ActionEvent event) {
+        List<ExecGuardSuggestion> selected = getSelectedSuggestions();
+        if (selected.isEmpty()) {
+            ExecGuardSuggestion rowSelected = suggestionTable.getSelectionModel().getSelectedItem();
+            if (rowSelected != null) {
+                selected = List.of(rowSelected);
+            }
+        }
+
+        final List<ExecGuardSuggestion> toRemove = selected;
+        runSafely(() -> {
+            if (toRemove.isEmpty()) {
+                throw new IllegalArgumentException("Chưa chọn ứng viên.");
+            }
+            for (ExecGuardSuggestion suggestion : toRemove) {
+                suggestionService.remove(suggestion);
+            }
+            selectedSuggestionPaths.clear();
+            reloadSuggestions();
+        });
     }
 
     @FXML
     void onClearSuggestions(ActionEvent event) {
         runSafely(() -> {
             suggestionService.clear();
+            selectedSuggestionPaths.clear();
             reloadSuggestions();
         });
     }
 
     @FXML
-    void onDelete(ActionEvent event) {
-        WhitelistEntry selected = whitelistTable.getSelectionModel().getSelectedItem();
-        runSafely(() -> {
-            whitelistService.remove(selected);
-            reloadWhitelist();
-            clearForm();
-        });
-    }
+    void onDeleteApp(ActionEvent event) {
+        WhitelistApp selected = whitelistTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            showError("Chưa chọn phần mềm", "Hãy chọn một phần mềm trong whitelist.");
+            return;
+        }
 
-    @FXML
-    void onIgnoreSuggestion(ActionEvent event) {
-        ExecGuardSuggestion selected = suggestionTable.getSelectionModel().getSelectedItem();
-        runSafely(() -> {
-            if (selected == null) {
-                throw new IllegalArgumentException("Chưa chọn ứng viên.");
-            }
-            suggestionService.remove(selected);
-            reloadSuggestions();
-        });
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.initOwner(windowOf(whitelistTable));
+        confirm.setTitle("Xóa phần mềm khỏi whitelist");
+        confirm.setHeaderText(null);
+        confirm.setContentText("Xóa '" + selected.getAppName() + "' và toàn bộ tiến trình bên trong?");
+
+        confirm.showAndWait().filter(ButtonType.OK::equals).ifPresent(ok ->
+                runSafely(() -> {
+                    whitelistService.removeApp(selected);
+                    reloadWhitelist();
+                    entryItems.clear();
+                })
+        );
     }
 
     @FXML
@@ -254,20 +385,12 @@ public class WhitelistController {
     void onToggleLogOnly(ActionEvent event) {
         runSafely(() -> {
             boolean wantLogOnly = chkLogOnlyMode.isSelected();
-
             if (!execGuardService.isRunning()) {
-                // ExecGuard đang tắt hẳn - tự động bật lên đúng theo chế độ vừa
-                // chọn, đồng bộ luôn checkbox "Guard Enabled" để UI khớp với
-                // trạng thái thật (tránh tình trạng tick Log-only mà bên dưới
-                // không có gì chạy như bug vừa gặp).
                 execGuardService.start(wantLogOnly);
                 chkGuardEnabled.setSelected(true);
             } else {
-                // ExecGuard đang chạy sẵn - chỉ đổi chế độ tức thời, không cần
-                // dừng/khởi động lại fanotify.
                 execGuardService.setLogOnly(wantLogOnly);
             }
-
             updateGuardStatus();
         }, () -> {
             chkLogOnlyMode.setSelected(!chkLogOnlyMode.isSelected());
@@ -275,66 +398,49 @@ public class WhitelistController {
         });
     }
 
-    @FXML
-    void onUpdate(ActionEvent event) {
-        WhitelistEntry selected = whitelistTable.getSelectionModel().getSelectedItem();
-        runSafely(() -> {
-            whitelistService.update(selected, txtProcessName.getText(), txtSha256.getText());
-            reloadWhitelist();
-            clearForm();
-        });
-    }
-
     private void loadData() {
-        whitelistItems.setAll(whitelistService.getEntries());
-        suggestionItems.setAll(suggestionService.getSuggestions());
-        updateCounts();
+        reloadWhitelist();
+        reloadSuggestions();
     }
 
     private void reloadWhitelist() {
-        whitelistItems.setAll(whitelistService.getEntries());
+        whitelistItems.setAll(whitelistService.getApps());
+        WhitelistApp selected = whitelistTable.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            WhitelistApp refreshed = whitelistItems.stream()
+                    .filter(item -> item.getAppName().equalsIgnoreCase(selected.getAppName()))
+                    .findFirst().orElse(null);
+            whitelistTable.getSelectionModel().select(refreshed);
+            if (refreshed != null) {
+                entryItems.setAll(refreshed.getWhitelistEntries());
+            }
+        }
         updateCounts();
         updateWhitelistButtons();
     }
 
     private void reloadSuggestions() {
         suggestionItems.setAll(suggestionService.getSuggestions());
+        suggestionTable.refresh();
         updateCounts();
+        updateSelectAllState();
         updateSuggestionButtons();
     }
 
-    private void selectWhitelist(WhitelistEntry selected) {
-        if (selected == null) {
-            updateWhitelistButtons();
-            return;
-        }
-        txtProcessName.setText(selected.getProcessName());
-        txtSha256.setText(selected.getExpectedSha256());
-        updateWhitelistButtons();
-    }
-
-    private void clearForm() {
-        whitelistTable.getSelectionModel().clearSelection();
-        txtProcessName.clear();
-        txtSha256.clear();
-        updateWhitelistButtons();
-    }
-
     private void updateWhitelistButtons() {
-        boolean selected = whitelistTable.getSelectionModel().getSelectedItem() != null;
-        btnUpdate.setDisable(!selected);
-        btnDelete.setDisable(!selected);
+        btnDeleteApp.setDisable(whitelistTable.getSelectionModel().getSelectedItem() == null);
     }
 
     private void updateSuggestionButtons() {
-        boolean selected = suggestionTable.getSelectionModel().getSelectedItem() != null;
-        btnAddSuggestion.setDisable(!selected);
-        btnIgnoreSuggestion.setDisable(!selected);
+        int selectedCount = getSelectedSuggestions().size();
+        lblSelectedSuggestionCount.setText(selectedCount + " đã chọn");
+        btnMergeSuggestions.setDisable(selectedCount == 0);
+        btnIgnoreSuggestion.setDisable(selectedCount == 0 && suggestionTable.getSelectionModel().getSelectedItem() == null);
     }
 
     private void updateCounts() {
-        lblWhitelistCount.setText(whitelistItems.size() + " mục");
-        lblSuggestionCount.setText(suggestionItems.size() + " mục");
+        lblWhitelistCount.setText(whitelistItems.size() + " phần mềm");
+        lblSuggestionCount.setText(suggestionItems.size() + " ứng viên");
     }
 
     private void updateGuardStatus() {
@@ -349,9 +455,73 @@ public class WhitelistController {
         }
     }
 
+    private boolean isSuggestionSelected(ExecGuardSuggestion suggestion) {
+        return suggestion != null && selectedSuggestionPaths.contains(keyOf(suggestion));
+    }
+
+    private void setSuggestionSelected(ExecGuardSuggestion suggestion, boolean selected) {
+        if (suggestion == null) {
+            return;
+        }
+        String key = keyOf(suggestion);
+        if (selected) {
+            selectedSuggestionPaths.add(key);
+        } else {
+            selectedSuggestionPaths.remove(key);
+        }
+        updateSelectAllState();
+        updateSuggestionButtons();
+    }
+
+    private List<ExecGuardSuggestion> getSelectedSuggestions() {
+        return filteredSuggestions.stream()
+                .filter(this::isSuggestionSelected)
+                .collect(Collectors.toList());
+    }
+
+    private void updateSelectAllState() {
+        boolean hasItems = !filteredSuggestions.isEmpty();
+        boolean anySelected = hasItems && filteredSuggestions.stream().anyMatch(this::isSuggestionSelected);
+        boolean allSelected = hasItems && filteredSuggestions.stream().allMatch(this::isSuggestionSelected);
+
+        updatingSelectAllState = true;
+        try {
+            chkSelectAllSuggestions.setIndeterminate(anySelected && !allSelected);
+            chkSelectAllSuggestions.setSelected(allSelected);
+        } finally {
+            updatingSelectAllState = false;
+        }
+    }
+
+    private String showMergeAppDialog(int selectedCount) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.initOwner(windowOf(suggestionTable));
+        dialog.setTitle("Gộp ứng viên thành phần mềm");
+        dialog.setHeaderText("Đã chọn " + selectedCount + " ứng viên");
+
+        ButtonType confirmType = new ButtonType("Xác nhận", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(confirmType, ButtonType.CANCEL);
+
+        javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(10);
+        Label hint = new Label("Nhập tên phần mềm. Các tiến trình đã chọn sẽ được lưu vào whitelist.json như một nhóm và nhóm này mặc định được bật.");
+        hint.setWrapText(true);
+        TextField field = new TextField();
+        field.setPromptText("Ví dụ: Vim");
+        content.getChildren().addAll(hint, field);
+        dialog.getDialogPane().setContent(content);
+
+        Node confirmButton = dialog.getDialogPane().lookupButton(confirmType);
+        confirmButton.setDisable(true);
+        field.textProperty().addListener((obs, oldValue, newValue) ->
+                confirmButton.setDisable(newValue == null || newValue.trim().isBlank()));
+
+        dialog.setResultConverter(button -> button == confirmType ? field.getText().trim() : null);
+        field.requestFocus();
+        return dialog.showAndWait().orElse(null);
+    }
+
     private void runSafely(CheckedAction action) {
-        runSafely(action, () -> {
-        });
+        runSafely(action, () -> { });
     }
 
     private void runSafely(CheckedAction action, Runnable onError) {
@@ -365,6 +535,7 @@ public class WhitelistController {
 
     private void showError(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.initOwner(windowOf(suggestionTable));
         alert.setTitle(title);
         alert.setHeaderText(null);
         alert.setContentText(message);
@@ -388,7 +559,11 @@ public class WhitelistController {
         return value == null ? "" : value.format(SUGGESTION_TIME);
     }
 
-    private static Window windowOf(javafx.scene.Node node) {
+    private static String keyOf(ExecGuardSuggestion suggestion) {
+        return suggestion == null || suggestion.getExePath() == null ? "" : suggestion.getExePath().trim();
+    }
+
+    private static Window windowOf(Node node) {
         return node == null || node.getScene() == null ? null : node.getScene().getWindow();
     }
 
@@ -396,5 +571,4 @@ public class WhitelistController {
     private interface CheckedAction {
         void run();
     }
-
 }

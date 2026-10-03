@@ -3,8 +3,6 @@ package com.app.monitorprocess.service;
 import com.app.monitorprocess.controllers.ProcessRowViewModel;
 import com.app.monitorprocess.models.AlertLog;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -45,15 +43,13 @@ public class ChatDeepSeek {
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
-    private String keytest = "sk-f42ccead946b4e52b8492779bd4b0b5d";
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final String DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
-    private static final String MODEL = "deepseek-chat";
+    private static final String MODEL = "deepseek-flash";
 
     /**
-     * KHÔNG hardcode key thật ở đây - đọc từ cấu hình (Settings) rồi truyền
-     * vào qua constructor. Xem ghi chú cuối phần giải thích bên dưới.
+     * Không hardcode API key trong service; controller truyền key vào qua constructor.
      */
     private final String apiKey;
 
@@ -100,7 +96,10 @@ public class ChatDeepSeek {
             """;
 
     public ChatDeepSeek(String apiKey) {
-        this.apiKey = apiKey;
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalArgumentException("DeepSeek API key không được để trống.");
+        }
+        this.apiKey = apiKey.trim();
     }
 
     // =====================================================================
@@ -371,6 +370,7 @@ public class ChatDeepSeek {
             Map<String, Object> requestBody = Map.of(
                     "model", MODEL,
                     "temperature", 0.3,
+                    "thinking", Map.of("type", "disabled"),
                     "max_tokens", 4096,
                     "messages", List.of(
                             Map.of("role", "system", "content", SYSTEM_PROMPT),
@@ -384,6 +384,7 @@ public class ChatDeepSeek {
                     .uri(URI.create(DEEPSEEK_URL))
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
                     .timeout(Duration.ofSeconds(60))
                     .build();

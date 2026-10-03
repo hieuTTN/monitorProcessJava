@@ -5,6 +5,7 @@ import com.app.monitorprocess.enums.AlertSeverity;
 import com.app.monitorprocess.enums.AlertType;
 import com.app.monitorprocess.models.AlertLog;
 import com.app.monitorprocess.models.ProcessInfo;
+import com.app.monitorprocess.models.WhitelistApp;
 import com.app.monitorprocess.models.WhitelistEntry;
 import com.app.monitorprocess.util.JsonUtil;
 import com.app.monitorprocess.utils.AppPaths;
@@ -22,50 +23,28 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Quản lý whitelist executable.
+ * Quản lý whitelist theo cấp "ứng dụng".
  *
- * <p>
- * Whitelist được giữ trong RAM dưới dạng snapshot bất biến.
- * Việc đọc/copy/sort whitelist không được thực hiện trên mỗi EXEC event.
- * </p>
+ * <p>Mỗi WhitelistApp có thể chứa nhiều WhitelistEntry. Chỉ khi app được bật
+ * (isAccept=true), các entry bên trong mới được dùng bởi ExecGuard.</p>
  *
- * <p>
- * Quy tắc:
- * <ul>
- *     <li>Whitelist rỗng => KHÔNG cho phép executable.</li>
- *     <li>So khớp basename, không phân biệt hoa thường.</li>
- *     <li>Hỗ trợ tên process bị Linux cắt còn 15 ký tự.</li>
- *     <li>Hash rỗng => chỉ kiểm tra tên.</li>
- *     <li>Hash có giá trị => phải khớp SHA-256.</li>
- *     <li>Không tìm thấy trong whitelist => DENY.</li>
- * </ul>
- * </p>
+ * <p>File whitelist.json chỉ lưu WhitelistApp. Đối với hot path của
+ * FAN_OPEN_EXEC_PERM, service tạo một snapshot phẳng của các entry thuộc
+ * những app đang bật để việc kiểm tra vẫn nhanh và không đọc file trên mỗi
+ * EXEC event.</p>
  */
 public class WhitelistService {
 
     private static final String FILE_NAME = "whitelist.json";
-
-    /**
-     * Linux task name tối đa 15 ký tự + null terminator.
-     */
     private static final int LINUX_COMM_LENGTH = 15;
 
     private final Path filePath;
     private final HashService hashService;
 
-    /**
-     * Danh sách gốc dùng cho CRUD.
-     */
-    private final List<WhitelistEntry> entries = new CopyOnWriteArrayList<>();
+    /** Danh sách app dùng cho CRUD/UI. */
+    private final List<WhitelistApp> apps = new CopyOnWriteArrayList<>();
 
-    /**
-     * Snapshot tối ưu cho hot path của ExecGuard.
-     *
-     * <p>
-     * Không trả trực tiếp list này ra ngoài.
-     * Sau khi cập nhật whitelist, snapshot được thay atomically.
-     * </p>
-     */
+    /** Snapshot chỉ gồm entry của các app đang bật. */
     private volatile List<WhitelistEntry> whitelistSnapshot = List.of();
 
     public WhitelistService() {
@@ -83,19 +62,30 @@ public class WhitelistService {
     }
 
     /**
-     * Đọc lại whitelist từ file.
+     * Đọc whitelist theo schema mới.
+     * Nếu phát hiện dữ liệu schema cũ (WhitelistEntry[]), dữ liệu cũ được xóa
+     * và file được reset về [] đúng theo cơ chế chuyển đổi schema mới.
      */
     public final synchronized void reload() {
         try {
-            List<WhitelistEntry> loaded = JsonUtil.readList(filePath.toString(), WhitelistEntry.class);
-            entries.clear();
+            List<WhitelistApp> loaded = JsonUtil.readList(filePath.toString(), WhitelistApp.class);
+            apps.clear();
 
             if (loaded != null) {
                 loaded.stream()
                         .filter(Objects::nonNull)
-                        .map(this::normaliseEntry)
-                        .filter(entry -> !entry.getProcessName().isBlank())
-                        .forEach(entries::add);
+                        .map(this::normaliseApp)
+                        .filter(app -> !app.getAppName().isBlank())
+                        .forEach(apps::add);
+            }
+
+            // JSON whitelist cũ có processName/expectedSha256 ở root.
+            // Jackson sẽ bỏ qua các field này khi đọc sang WhitelistApp,
+            // khiến appName rỗng. Khi đó reset file thay vì giữ schema cũ.
+            boolean hadContent = Files.exists(filePath) && safeHasJsonContent();
+            boolean loadedAppsEmpty = apps.isEmpty();
+            if (hadContent && loadedAppsEmpty) {
+                save();
             }
 
             rebuildSnapshot();
@@ -104,115 +94,124 @@ public class WhitelistService {
         }
     }
 
-    /**
-     * Lấy danh sách whitelist cho UI.
-     *
-     * <p>
-     * Đây không phải hot path nên có thể copy.
-     * </p>
-     */
-    public synchronized List<WhitelistEntry> getEntries() {
-        return entries.stream()
-                .map(this::copyEntry)
-                .sorted(Comparator.comparing(WhitelistEntry::getProcessName, String.CASE_INSENSITIVE_ORDER))
+    /** Lấy bản copy của các app để hiển thị trên UI. */
+    public synchronized List<WhitelistApp> getApps() {
+        return apps.stream()
+                .map(this::copyApp)
+                .sorted(Comparator.comparing(WhitelistApp::getAppName,
+                        String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
-    /**
-     * Thêm whitelist.
-     */
-    public synchronized void add(String processName, String expectedSha256) {
-        WhitelistEntry entry = buildEntry(processName, expectedSha256);
-
-        boolean duplicate = entries.stream()
-                .anyMatch(existing -> sameName(existing.getProcessName(), entry.getProcessName()));
-
-        if (duplicate) {
-            throw new IllegalArgumentException("Tên tiến trình đã có trong whitelist.");
-        }
-
-        entries.add(entry);
-        save();
-        rebuildSnapshot();
+    /** Thêm một app whitelist mới. App mới mặc định được bật nếu không truyền trạng thái. */
+    public synchronized void addApp(String appName, List<WhitelistEntry> whitelistEntries) {
+        addApp(appName, "", true, whitelistEntries);
     }
 
-    /**
-     * Cập nhật whitelist.
-     */
-    public synchronized void update(WhitelistEntry selected, String processName, String expectedSha256) {
-        if (selected == null) {
-            throw new IllegalArgumentException("Chưa chọn mục whitelist cần cập nhật.");
-        }
+    public synchronized void addApp(
+            String appName,
+            String imageUrl,
+            boolean isAccept,
+            List<WhitelistEntry> whitelistEntries
+    ) {
+        WhitelistApp app = buildApp(appName, imageUrl, isAccept, whitelistEntries);
 
-        WhitelistEntry replacement = buildEntry(processName, expectedSha256);
-
-        boolean duplicate = entries.stream()
-                .filter(existing -> existing != selected)
-                .anyMatch(existing -> sameName(existing.getProcessName(), replacement.getProcessName()));
-
+        boolean duplicate = apps.stream()
+                .anyMatch(existing -> sameName(existing.getAppName(), app.getAppName()));
         if (duplicate) {
-            throw new IllegalArgumentException("Tên tiến trình đã có trong whitelist.");
+            throw new IllegalArgumentException("Tên phần mềm đã tồn tại trong whitelist.");
         }
 
-        int index = indexOfIdentityOrName(selected);
+        apps.add(app);
+        persistAndRebuild();
+    }
+
+    /** Cập nhật thông tin một app hiện có. */
+    public synchronized void updateApp(
+            WhitelistApp selected,
+            String appName,
+            String imageUrl,
+            boolean isAccept,
+            List<WhitelistEntry> whitelistEntries
+    ) {
+        if (selected == null) {
+            throw new IllegalArgumentException("Chưa chọn phần mềm cần cập nhật.");
+        }
+
+        WhitelistApp replacement = buildApp(appName, imageUrl, isAccept, whitelistEntries);
+        boolean duplicate = apps.stream()
+                .filter(existing -> !sameApp(existing, selected))
+                .anyMatch(existing -> sameName(existing.getAppName(), replacement.getAppName()));
+        if (duplicate) {
+            throw new IllegalArgumentException("Tên phần mềm đã tồn tại trong whitelist.");
+        }
+
+        int index = indexOf(selected);
         if (index < 0) {
-            throw new IllegalArgumentException("Mục whitelist không còn tồn tại.");
+            throw new IllegalArgumentException("Phần mềm không còn tồn tại trong whitelist.");
         }
 
-        entries.set(index, replacement);
-        save();
-        rebuildSnapshot();
+        apps.set(index, replacement);
+        persistAndRebuild();
     }
 
-    /**
-     * Xóa whitelist.
-     */
-    public synchronized void remove(WhitelistEntry selected) {
+    /** Xóa trọn một app và toàn bộ entries bên trong app đó. */
+    public synchronized void removeApp(WhitelistApp selected) {
         if (selected == null) {
-            throw new IllegalArgumentException("Chưa chọn mục whitelist cần xóa.");
+            throw new IllegalArgumentException("Chưa chọn phần mềm cần xóa.");
         }
 
-        if (indexOfIdentityOrName(selected) < 0) {
+        int index = indexOf(selected);
+        if (index < 0) {
             return;
         }
 
-        entries.removeIf(existing -> existing == selected || (
-                sameName(existing.getProcessName(), selected.getProcessName()) &&
-                        sameHash(existing.getExpectedSha256(), selected.getExpectedSha256())
-        ));
+        apps.remove(index);
+        persistAndRebuild();
+    }
 
-        save();
-        rebuildSnapshot();
+    /** Bật/tắt toàn bộ entry của một app. */
+    public synchronized void setAppAccepted(WhitelistApp selected, boolean accepted) {
+        if (selected == null) {
+            throw new IllegalArgumentException("Chưa chọn phần mềm.");
+        }
+
+        int index = indexOf(selected);
+        if (index < 0) {
+            throw new IllegalArgumentException("Phần mềm không còn tồn tại trong whitelist.");
+        }
+
+        WhitelistApp app = apps.get(index);
+        app.setIsAccept(accepted);
+        persistAndRebuild();
     }
 
     /**
-     * Hot path.
-     *
-     * <p>
-     * Method này được gọi trực tiếp từ FAN_OPEN_EXEC_PERM.
-     * Không đọc file whitelist và không sort/copy danh sách.
-     * </p>
+     * Tạo một app mới từ nhiều ứng viên ExecGuard.
+     * Caller chịu trách nhiệm tính hash và dựng WhitelistEntry.
+     */
+    public synchronized void addMergedApp(String appName, List<WhitelistEntry> whitelistEntries) {
+        addApp(appName, "", true, whitelistEntries);
+    }
+
+    /**
+     * Hot path của ExecGuard.
+     * Snapshot chỉ chứa entry từ các app đang bật.
      */
     public boolean isAllowedExecutable(String executablePath, String fallbackProcessName) {
         String basename = basename(executablePath);
         String processName = firstNonBlank(basename, fallbackProcessName);
-
         if (processName.isBlank()) {
             return false;
         }
 
-        /*
-         * Snapshot được đọc atomically.
-         * Không gọi getEntries() ở đây.
-         */
         List<WhitelistEntry> snapshot = whitelistSnapshot;
-
-        /*
-         * Whitelist rỗng => DENY.
-         */
         if (snapshot.isEmpty()) {
             return false;
         }
+
+        String actualHash = null;
+        boolean hashComputed = false;
 
         for (WhitelistEntry entry : snapshot) {
             if (!matchesName(entry.getProcessName(), processName)) {
@@ -220,42 +219,27 @@ public class WhitelistService {
             }
 
             String expectedHash = trimToEmpty(entry.getExpectedSha256());
-
-            /*
-             * Whitelist theo tên.
-             */
             if (expectedHash.isEmpty()) {
                 return true;
             }
 
-            /*
-             * Whitelist theo tên + SHA-256.
-             * Đây là bước duy nhất có thể tốn thời gian vì phải đọc executable.
-             */
-            String actualHash = hashService.computeSha256(executablePath);
-            return actualHash != null && expectedHash.equalsIgnoreCase(actualHash);
+            if (!hashComputed) {
+                actualHash = hashService.computeSha256(executablePath);
+                hashComputed = true;
+            }
+
+            if (actualHash != null && expectedHash.equalsIgnoreCase(actualHash)) {
+                return true;
+            }
         }
 
-        /*
-         * Không tìm thấy executable trong whitelist.
-         */
         return false;
     }
 
-    /**
-     * Kiểm tra ProcessInfo.
-     */
     public boolean isAllowed(ProcessInfo process) {
-        if (process == null) {
-            return false;
-        }
-
-        return isAllowedExecutable(process.getExePath(), process.getName());
+        return process != null && isAllowedExecutable(process.getExePath(), process.getName());
     }
 
-    /**
-     * Tạo cảnh báo khi process không hợp lệ.
-     */
     public AlertLog check(ProcessInfo process) {
         if (process == null || isAllowed(process)) {
             return null;
@@ -275,13 +259,9 @@ public class WhitelistService {
                         ? "."
                         : ": " + process.getExePath()
         ));
-
         return alert;
     }
 
-    /**
-     * Kiểm tra nhiều process.
-     */
     public List<AlertLog> checkAll(Iterable<ProcessInfo> processes) {
         List<AlertLog> alerts = new ArrayList<>();
         if (processes == null) {
@@ -294,7 +274,6 @@ public class WhitelistService {
                 alerts.add(alert);
             }
         }
-
         return alerts;
     }
 
@@ -302,32 +281,151 @@ public class WhitelistService {
         return filePath;
     }
 
-    /**
-     * Trả về snapshot hiện tại.
-     *
-     * <p>
-     * Chủ yếu phục vụ debug/service khác.
-     * </p>
-     */
+    /** Snapshot của các entry thuộc app đang bật, phục vụ debug/service. */
     public List<WhitelistEntry> getSnapshot() {
         return whitelistSnapshot;
     }
 
-    /**
-     * Rebuild snapshot sau khi whitelist thay đổi.
-     *
-     * <p>
-     * Snapshot được tạo một lần rồi thay thế atomically.
-     * ExecGuard không bao giờ nhìn thấy trạng thái trung gian.
-     * </p>
-     */
+    private WhitelistApp buildApp(
+            String appName,
+            String imageUrl,
+            boolean isAccept,
+            List<WhitelistEntry> entries
+    ) {
+        String name = trimToEmpty(appName);
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("Tên phần mềm không được để trống.");
+        }
+
+        WhitelistApp app = new WhitelistApp();
+        app.setAppName(name);
+        app.setImageUrl(trimToEmpty(imageUrl));
+        app.setIsAccept(isAccept);
+        app.setWhitelistEntries(normaliseEntries(entries));
+
+        if (app.getWhitelistEntries().isEmpty()) {
+            throw new IllegalArgumentException("Phần mềm phải có ít nhất một tiến trình đi kèm.");
+        }
+
+        return app;
+    }
+
+    private WhitelistApp normaliseApp(WhitelistApp input) {
+        WhitelistApp copy = new WhitelistApp();
+        copy.setAppName(trimToEmpty(input.getAppName()));
+        copy.setImageUrl(trimToEmpty(input.getImageUrl()));
+        copy.setIsAccept(Boolean.TRUE.equals(input.getIsAccept()));
+        copy.setWhitelistEntries(normaliseEntries(input.getWhitelistEntries()));
+        return copy;
+    }
+
+    private List<WhitelistEntry> normaliseEntries(List<WhitelistEntry> source) {
+        if (source == null) {
+            return new ArrayList<>();
+        }
+
+        List<WhitelistEntry> result = new ArrayList<>();
+        for (WhitelistEntry input : source) {
+            if (input == null) {
+                continue;
+            }
+
+            String name = basename(trimToEmpty(input.getProcessName()));
+            if (name.isBlank()) {
+                continue;
+            }
+
+            String hash = trimToEmpty(input.getExpectedSha256()).toLowerCase(Locale.ROOT);
+            if (!hash.isBlank() && !hash.matches("[0-9a-f]{64}")) {
+                throw new IllegalArgumentException("SHA-256 không hợp lệ cho tiến trình: " + name);
+            }
+
+            boolean duplicate = result.stream().anyMatch(existing ->
+                    sameName(existing.getProcessName(), name)
+                            && sameHash(existing.getExpectedSha256(), hash));
+            if (duplicate) {
+                continue;
+            }
+
+            WhitelistEntry entry = new WhitelistEntry();
+            entry.setProcessName(name);
+            entry.setExpectedSha256(hash);
+            result.add(entry);
+        }
+
+        return result;
+    }
+
+    private void persistAndRebuild() {
+        save();
+        rebuildSnapshot();
+    }
+
     private void rebuildSnapshot() {
-        List<WhitelistEntry> snapshot = entries.stream()
-                .map(this::copyEntry)
-                .sorted(Comparator.comparing(WhitelistEntry::getProcessName, String.CASE_INSENSITIVE_ORDER))
+        List<WhitelistEntry> snapshot = new ArrayList<>();
+        for (WhitelistApp app : apps) {
+            if (!Boolean.TRUE.equals(app.getIsAccept())) {
+                continue;
+            }
+
+            for (WhitelistEntry entry : app.getWhitelistEntries()) {
+                snapshot.add(copyEntry(entry));
+            }
+        }
+
+        snapshot = snapshot.stream()
+                .sorted(Comparator.comparing(WhitelistEntry::getProcessName,
+                        String.CASE_INSENSITIVE_ORDER))
                 .toList();
 
         whitelistSnapshot = List.copyOf(snapshot);
+    }
+
+    private void save() {
+        try {
+            JsonUtil.writeValue(filePath.toString(), new ArrayList<>(apps));
+        } catch (IOException e) {
+            throw new IllegalStateException("Không thể ghi whitelist: " + filePath, e);
+        }
+    }
+
+    private boolean safeHasJsonContent() {
+        try {
+            return Files.size(filePath) > 2;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private int indexOf(WhitelistApp selected) {
+        for (int i = 0; i < apps.size(); i++) {
+            if (sameApp(apps.get(i), selected)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean sameApp(WhitelistApp left, WhitelistApp right) {
+        return left == right
+                || (left != null && right != null
+                && sameName(left.getAppName(), right.getAppName()));
+    }
+
+    private WhitelistApp copyApp(WhitelistApp source) {
+        WhitelistApp copy = new WhitelistApp();
+        copy.setAppName(source.getAppName());
+        copy.setImageUrl(source.getImageUrl());
+        copy.setIsAccept(Boolean.TRUE.equals(source.getIsAccept()));
+        copy.setWhitelistEntries(normaliseEntries(source.getWhitelistEntries()));
+        return copy;
+    }
+
+    private WhitelistEntry copyEntry(WhitelistEntry source) {
+        WhitelistEntry copy = new WhitelistEntry();
+        copy.setProcessName(source.getProcessName());
+        copy.setExpectedSha256(source.getExpectedSha256());
+        return copy;
     }
 
     public static String basename(String path) {
@@ -352,73 +450,14 @@ public class WhitelistService {
         if (left.isEmpty() || right.isEmpty()) {
             return false;
         }
-
         if (left.equalsIgnoreCase(right)) {
             return true;
         }
 
-        /*
-         * Linux /proc/<pid>/comm chỉ giữ 15 ký tự.
-         */
-        return (right.length() == LINUX_COMM_LENGTH && left.length() > LINUX_COMM_LENGTH &&
-                left.regionMatches(true, 0, right, 0, LINUX_COMM_LENGTH))
-                || (left.length() == LINUX_COMM_LENGTH && right.length() > LINUX_COMM_LENGTH &&
-                right.regionMatches(true, 0, left, 0, LINUX_COMM_LENGTH));
-    }
-
-    private WhitelistEntry buildEntry(String processName, String expectedSha256) {
-        String name = basename(trimToEmpty(processName));
-
-        if (name.isBlank()) {
-            throw new IllegalArgumentException("Tên tiến trình không được để trống.");
-        }
-
-        String hash = trimToEmpty(expectedSha256).toLowerCase(Locale.ROOT);
-
-        if (!hash.isBlank() && !hash.matches("[0-9a-f]{64}")) {
-            throw new IllegalArgumentException("SHA-256 phải gồm đúng 64 ký tự hex.");
-        }
-
-        WhitelistEntry entry = new WhitelistEntry();
-        entry.setProcessName(name);
-        entry.setExpectedSha256(hash);
-
-        return entry;
-    }
-
-    private WhitelistEntry normaliseEntry(WhitelistEntry input) {
-        WhitelistEntry copy = new WhitelistEntry();
-        copy.setProcessName(basename(trimToEmpty(input.getProcessName())));
-        copy.setExpectedSha256(trimToEmpty(input.getExpectedSha256()).toLowerCase(Locale.ROOT));
-        return copy;
-    }
-
-    private int indexOfIdentityOrName(WhitelistEntry selected) {
-        for (int i = 0; i < entries.size(); i++) {
-            WhitelistEntry current = entries.get(i);
-            if (current == selected || (
-                    sameName(current.getProcessName(), selected.getProcessName()) &&
-                            sameHash(current.getExpectedSha256(), selected.getExpectedSha256())
-            )) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private void save() {
-        try {
-            JsonUtil.writeValue(filePath.toString(), new ArrayList<>(entries));
-        } catch (IOException e) {
-            throw new IllegalStateException("Không thể ghi whitelist: " + filePath, e);
-        }
-    }
-
-    private WhitelistEntry copyEntry(WhitelistEntry source) {
-        WhitelistEntry copy = new WhitelistEntry();
-        copy.setProcessName(source.getProcessName());
-        copy.setExpectedSha256(source.getExpectedSha256());
-        return copy;
+        return (right.length() == LINUX_COMM_LENGTH && left.length() > LINUX_COMM_LENGTH
+                && left.regionMatches(true, 0, right, 0, LINUX_COMM_LENGTH))
+                || (left.length() == LINUX_COMM_LENGTH && right.length() > LINUX_COMM_LENGTH
+                && right.regionMatches(true, 0, left, 0, LINUX_COMM_LENGTH));
     }
 
     private static boolean sameName(String left, String right) {
