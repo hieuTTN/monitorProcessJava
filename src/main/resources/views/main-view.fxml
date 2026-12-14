@@ -48,6 +48,8 @@
                           toggleGroup="$navGroup" styleClass="nav-button" maxWidth="Infinity"/>
             <ToggleButton fx:id="navStartup" text="Khởi động cùng máy" userData="STARTUP_APPS"
                           toggleGroup="$navGroup" styleClass="nav-button" maxWidth="Infinity"/>
+            <ToggleButton fx:id="navSsh" text="Giám sát SSH" userData="SSH"
+                          toggleGroup="$navGroup" styleClass="nav-button" maxWidth="Infinity"/>
 
             <Label styleClass="nav-section" text="HỆ THỐNG"/>
             <ToggleButton fx:id="navSettings" text="Cấu hình" userData="SETTINGS"

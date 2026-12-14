@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.app.monitorprocess.controllers.SshBlockController"
+      spacing="12">
+    <padding>
+        <Insets top="16" right="20" bottom="16" left="20"/>
+    </padding>
+
+    <Label styleClass="muted" wrapText="true"
+           text="Chặn kết nối SSH đến theo IP bằng nftables. Cần quyền root."/>
+
+    <FlowPane styleClass="toolbar" hgap="8" vgap="8" alignment="CENTER_LEFT">
+        <TextField fx:id="txtIp" promptText="Địa chỉ IP, vd 203.0.113.10" prefWidth="240"/>
+        <TextField fx:id="txtNote" promptText="Ghi chú" prefWidth="280"/>
+        <Button fx:id="btnAdd" text="Thêm" styleClass="btn-primary" onAction="#onAdd"/>
+        <Button fx:id="btnUpdate" text="Sửa" styleClass="btn-warning" onAction="#onUpdate"/>
+        <Button fx:id="btnDelete" text="Bỏ chặn" styleClass="btn-danger" onAction="#onDelete"/>
+        <Button text="Xóa form" styleClass="btn-secondary" onAction="#onClear"/>
+        <Button fx:id="btnApply" text="Áp dụng lại" styleClass="btn-secondary" onAction="#onApply"/>
+    </FlowPane>
+
+    <TableView fx:id="blockTable" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="colIp" text="Địa chỉ IP" prefWidth="260"/>
+            <TableColumn fx:id="colNote" text="Ghi chú" prefWidth="380"/>
+            <TableColumn fx:id="colCreatedAt" text="Ngày chặn" prefWidth="180"/>
+        </columns>
+    </TableView>
+
+    <Label fx:id="lblStatus" styleClass="hint" wrapText="true"/>
+</VBox>

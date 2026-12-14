@@ -19,7 +19,7 @@ public class Launcher extends Application{
         scene.getStylesheets().add(css);
         stage.setTitle("Monitor Process - System Monitor Pro");
         stage.setScene(scene);
-        stage.centerOnScreen(); // Hiển thị giữa màn hình
+        stage.centerOnScreen();
         stage.show();
     }
     public static void main(String[] args) {

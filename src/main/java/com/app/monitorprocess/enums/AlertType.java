@@ -11,7 +11,8 @@ public enum AlertType {
     HIGH_CPU_USAGE("HighCpuUsage"),  // CPU đột biến
     HIGH_RAM_USAGE("HighRamUsage"),  // RAM đột biến
     SUSPICIOUS_PARENT("SuspiciousParent"),  // Chạy quyền root nhưng cha là user thường
-    IMPERSONATING_SYSTEM_PROC("ImpersonatingSystemProc");  // Mạo danh tiến trình hệ thống (systemd, sshd...)
+    IMPERSONATING_SYSTEM_PROC("ImpersonatingSystemProc"), // Mạo danh tiến trình hệ thống (systemd, sshd...)
+    SSH_PORT("SshPort");  // Mạo danh tiến trình hệ thống (systemd, sshd...)
 
     private final String displayName;
 
