@@ -11,6 +11,7 @@ import com.app.monitorprocess.service.HashService;
 import com.app.monitorprocess.service.NotificationConfigService;
 import com.app.monitorprocess.service.RiskScoringService;
 import com.app.monitorprocess.service.ThresholdConfigService;
+import com.app.monitorprocess.service.process.ProcessMonitorService;
 import com.app.monitorprocess.utils.AppPaths;
 import com.app.monitorprocess.util.JsonUtil;
 import com.app.monitorprocess.utils.EmailUtil;
@@ -272,6 +273,7 @@ public class SettingsController {
 
         try {
             thresholdService.save(config);
+            ProcessMonitorService.getSharedInstance().reloadConfigs();
             showInfo("Đã lưu cấu hình ngưỡng CPU/RAM.");
         } catch (RuntimeException e) {
             showError("Không lưu được cấu hình ngưỡng: " + e.getMessage());
@@ -379,6 +381,8 @@ public class SettingsController {
 
         try {
             riskScoringService.saveConfig(config);
+            // Báo cho service quét tiến trình nạp lại, để điểm rủi ro cập nhật ngay không cần restart app.
+            ProcessMonitorService.getSharedInstance().reloadConfigs();
             showInfo("Đã lưu cấu hình chấm điểm rủi ro.");
         } catch (RuntimeException e) {
             showError("Không lưu được cấu hình chấm điểm rủi ro: " + e.getMessage());
@@ -516,6 +520,8 @@ public class SettingsController {
     }
 
     private void reloadDangerousEntries() {
+        // Được gọi sau mọi thao tác thêm/sửa/xóa/nhập CSDL nguy hiểm -> đồng bộ sang service quét tiến trình.
+        ProcessMonitorService.getSharedInstance().reloadConfigs();
         dangerousEntries.setAll(dangerousDbService.getAll());
         lblDbCount.setText(dangerousEntries.size() + " mục");
     }

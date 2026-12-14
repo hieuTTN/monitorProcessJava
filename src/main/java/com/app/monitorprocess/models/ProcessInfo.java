@@ -36,6 +36,12 @@ public class ProcessInfo {
     /** Đường dẫn thật của file thực thi (symlink /proc/[pid]/exe). Rỗng nếu tiến trình đã kết thúc hoặc không có quyền đọc. */
     private String exePath = "";
 
+    /**
+     * true nếu là kernel thread (kworker, ksoftirqd, kthreadd...). Loại này không có file thực thi
+     * (/proc/[pid]/exe không đọc được) nên không thể nằm trong whitelist và không được coi là bất thường.
+     */
+    private boolean kernelThread;
+
     /** Trạng thái hiện tại của tiến trình. */
     private ProcessState state = ProcessState.UNKNOWN;
 

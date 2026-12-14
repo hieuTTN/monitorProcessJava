@@ -27,8 +27,17 @@ public final class RiskScoringService {
     private final HashService hashService;
     private final PathAnomalyDetectionService pathChecker = new PathAnomalyDetectionService();
 
-    private RiskScoringConfig config = new RiskScoringConfig();
-    private Map<String, KnownHashEntry> knownHashes = new LinkedHashMap<>();
+    // volatile: các controller (Settings, Hash Integrity) ghi file từ thread khác với thread quét tiến trình.
+    private volatile RiskScoringConfig config = new RiskScoringConfig();
+    private volatile Map<String, KnownHashEntry> knownHashes = new LinkedHashMap<>();
+
+    /**
+     * Dấu vân tay (mtime + size) của file lần cuối đã đọc. Nhiều service/controller cùng ghi
+     * known_hashes.json và risk_scoring_config.json qua các instance riêng, nên instance dùng để
+     * chấm điểm phải tự phát hiện file đã đổi và nạp lại, thay vì giữ cache từ lúc khởi động.
+     */
+    private volatile String configStamp = "";
+    private volatile String hashDbStamp = "";
 
     public RiskScoringService(String configPath, String hashDbPath, HashService hashService) {
         this.configPath = configPath;
@@ -40,7 +49,8 @@ public final class RiskScoringService {
 
     // ---------- Cấu hình (CRUD) ----------
 
-    public void loadConfig() {
+    public synchronized void loadConfig() {
+        configStamp = stampOf(configPath);
         try {
             RiskScoringConfig loaded = JsonUtil.readValue(configPath, RiskScoringConfig.class);
             config = (loaded != null) ? loaded : new RiskScoringConfig();
@@ -53,26 +63,51 @@ public final class RiskScoringService {
         config = newConfig;
         try {
             JsonUtil.writeValue(configPath, config);
+            configStamp = stampOf(configPath);
         } catch (IOException e) {
             throw new RuntimeException("Không ghi được file cấu hình chấm điểm rủi ro: " + configPath, e);
         }
     }
 
     public RiskScoringConfig getConfig() {
+        reloadIfChanged();
         return config;
     }
 
     // ---------- CSDL hash đáng tin cậy (CRUD) ----------
 
-    public void loadHashDb() {
+    public synchronized void loadHashDb() {
+        hashDbStamp = stampOf(hashDbPath);
+        Map<String, KnownHashEntry> loadedMap = new LinkedHashMap<>();
         try {
             List<KnownHashEntry> entriesList = JsonUtil.readList(hashDbPath, KnownHashEntry.class);
-            knownHashes = new LinkedHashMap<>();
             for (KnownHashEntry e : entriesList) {
-                knownHashes.put(e.getExePath(), e);
+                if (e != null && e.getExePath() != null) {
+                    loadedMap.put(e.getExePath(), e);
+                }
             }
         } catch (IOException e) {
-            knownHashes = new LinkedHashMap<>();
+            // File chưa có hoặc hỏng -> coi như CSDL rỗng.
+        }
+        knownHashes = loadedMap;
+    }
+
+    /** Nạp lại cấu hình / CSDL hash nếu file trên đĩa đã bị instance khác sửa. */
+    private synchronized void reloadIfChanged() {
+        if (!stampOf(configPath).equals(configStamp)) {
+            loadConfig();
+        }
+        if (!stampOf(hashDbPath).equals(hashDbStamp)) {
+            loadHashDb();
+        }
+    }
+
+    private static String stampOf(String path) {
+        try {
+            Path p = Path.of(path);
+            return Files.getLastModifiedTime(p).toMillis() + ":" + Files.size(p);
+        } catch (IOException | RuntimeException e) {
+            return "missing";
         }
     }
 
@@ -131,6 +166,7 @@ public final class RiskScoringService {
     private void saveHashDb() {
         try {
             JsonUtil.writeValue(hashDbPath, new ArrayList<>(knownHashes.values()));
+            hashDbStamp = stampOf(hashDbPath);
         } catch (IOException e) {
             throw new RuntimeException("Không ghi được CSDL hash đáng tin cậy: " + hashDbPath, e);
         }
@@ -150,6 +186,10 @@ public final class RiskScoringService {
 
     /** listenPorts là danh sách các cổng đang LISTEN mà tiến trình này đang mở. */
     public RiskScoreResult check(ProcessInfo process, double cpuPercent, List<Integer> listenPorts) {
+        reloadIfChanged();
+        RiskScoringConfig config = this.config;
+        Map<String, KnownHashEntry> knownHashes = this.knownHashes;
+
         RiskScoreResult result = new RiskScoreResult();
         result.setReasons(new ArrayList<>());
 

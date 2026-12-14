@@ -241,7 +241,9 @@ public class WhitelistService {
     }
 
     public AlertLog check(ProcessInfo process) {
-        if (process == null || isAllowed(process)) {
+        // Kernel thread không có file thực thi nên không thể whitelist -> bỏ qua,
+        // nếu không mỗi kworker/ksoftirqd... sẽ sinh cảnh báo (và bị thử kill) mỗi lần mở app.
+        if (process == null || process.isKernelThread() || isAllowed(process)) {
             return null;
         }
 

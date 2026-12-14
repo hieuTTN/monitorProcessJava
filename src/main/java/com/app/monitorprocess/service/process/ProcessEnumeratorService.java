@@ -97,6 +97,18 @@ public final class ProcessEnumeratorService {
                     )
             );
 
+            // Kernel thread luôn không có exe, nên chỉ cần đọc /proc/[pid]/stat khi exe rỗng.
+            if (p.getExePath() == null
+                    || p.getExePath().isEmpty()) {
+
+                p.setKernelThread(
+                        isKernelThread(
+                                dir.resolve("stat"),
+                                p
+                        )
+                );
+            }
+
             p.setUserName(
                     users.resolve(p.getUid())
             );
@@ -213,6 +225,51 @@ public final class ProcessEnumeratorService {
 
             return "";
         }
+    }
+
+    /**
+     * Kernel thread được kernel đánh cờ PF_KTHREAD (0x00200000) trong trường flags
+     * (trường thứ 9) của /proc/[pid]/stat. Không dùng "exe rỗng" để suy ra, vì tiến trình
+     * của user khác cũng có exe rỗng khi app không chạy bằng root.
+     * Nếu không đọc được flags thì dùng cách dự phòng: pid 2 (kthreadd) hoặc con trực tiếp của nó.
+     */
+    private boolean isKernelThread(
+            Path statPath,
+            ProcessInfo p
+    ) {
+
+        try {
+
+            String s =
+                    Files.readString(statPath);
+
+            int close =
+                    s.lastIndexOf(')');
+
+            if (close >= 0) {
+
+                String[] fields =
+                        s.substring(close + 2)
+                                .trim()
+                                .split("\\s+");
+
+                // fields[0] là state (trường 3) -> flags (trường 9) nằm ở chỉ số 6.
+                if (fields.length > 6) {
+
+                    long flags =
+                            Long.parseLong(
+                                    fields[6]
+                            );
+
+                    return (flags & 0x00200000L) != 0;
+                }
+            }
+
+        } catch (Exception ignored) {
+        }
+
+        return p.getPid() == 2
+                || p.getPpid() == 2;
     }
 
     private LocalDateTime readStartTime(

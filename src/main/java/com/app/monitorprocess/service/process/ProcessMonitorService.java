@@ -507,6 +507,18 @@ public final class ProcessMonitorService {
      * =============================================================
      */
 
+    /**
+     * Nạp lại các cấu hình mà màn hình Settings vừa ghi ra file (chấm điểm rủi ro, hash đáng tin cậy,
+     * ngưỡng CPU/RAM, CSDL tiến trình nguy hiểm). Settings dùng instance service riêng nên instance
+     * của monitor không tự biết file đã đổi; gọi hàm này để lần quét kế tiếp dùng giá trị mới ngay.
+     */
+    public void reloadConfigs() {
+        riskScoring.loadConfig();
+        riskScoring.loadHashDb();
+        thresholdChecker.load();
+        dangerousDb.load();
+    }
+
     public ProcessActionResult kill(int pid) {
         return processControl.kill(pid);
     }
