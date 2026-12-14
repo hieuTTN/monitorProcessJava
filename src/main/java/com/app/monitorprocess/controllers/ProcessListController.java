@@ -23,7 +23,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -373,31 +372,6 @@ public class ProcessListController {
 
         colNetState.setCellValueFactory(new PropertyValueFactory<>("state"));
 
-        /*
-         * Highlight process có cảnh báo.
-         */
-        processTable.setRowFactory(tableView -> {
-
-            TableRow<ProcessRowViewModel> row = new TableRow<>();
-
-            row.itemProperty().addListener((observable, oldItem, newItem) -> updateRowStyle(row, newItem));
-
-            row.selectedProperty().addListener((observable, oldSelected, selected) -> updateRowStyle(row, row.getItem()));
-
-            return row;
-        });
-    }
-
-    private void updateRowStyle(TableRow<ProcessRowViewModel> row, ProcessRowViewModel item) {
-
-        if (item != null && item.isSuspicious()) {
-
-            row.setStyle("-fx-background-color: rgba(220,60,60,0.16);");
-
-        } else {
-
-            row.setStyle("");
-        }
     }
 
     /*
