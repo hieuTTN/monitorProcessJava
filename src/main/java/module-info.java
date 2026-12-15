@@ -24,5 +24,7 @@ module com.app.monitorprocess {
     opens com.app.monitorprocess.models to javafx.base, javafx.fxml;
     exports com.app.monitorprocess.models;
     exports com.app.monitorprocess.enums;
+    exports com.app.monitorprocess.service;
+    opens com.app.monitorprocess.service to javafx.fxml;
 
 }

@@ -52,4 +52,7 @@
     <Tab text="IP bị chặn">
         <fx:include source="ssh-block-view.fxml"/>
     </Tab>
+    <Tab text="Brute-force">
+        <fx:include source="ssh-bruteforce-view.fxml"/>
+    </Tab>
 </TabPane>

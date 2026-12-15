@@ -12,8 +12,8 @@ public enum AlertType {
     HIGH_RAM_USAGE("HighRamUsage"),  // RAM đột biến
     SUSPICIOUS_PARENT("SuspiciousParent"),  // Chạy quyền root nhưng cha là user thường
     IMPERSONATING_SYSTEM_PROC("ImpersonatingSystemProc"), // Mạo danh tiến trình hệ thống (systemd, sshd...)
-    SSH_PORT("SshPort");  // Mạo danh tiến trình hệ thống (systemd, sshd...)
-
+    SSH_PORT("SshPort"), // Mạo danh tiến trình hệ thống (systemd, sshd...)
+    SSH_BRUTE_FORCE("SshBruteForce");  // Một IP đăng nhập SSH sai nhiều lần trong thời gian ngắn
     private final String displayName;
 
     AlertType(String displayName) {

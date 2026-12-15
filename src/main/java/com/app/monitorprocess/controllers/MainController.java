@@ -10,6 +10,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import com.app.monitorprocess.service.SshBruteForceService;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -90,6 +91,10 @@ public class MainController {
 
         // 2. Mặc định tải giao diện Dashboard ban đầu
         switchView("DASHBOARD");
+
+        // 3. Giám sát đăng nhập SSH sai (brute-force) chạy nền suốt thời gian app mở,
+        //    không cần mở tab SSH mới phát hiện và cảnh báo.
+        SshBruteForceService.getSharedInstance().start();
     }
 
     /**
